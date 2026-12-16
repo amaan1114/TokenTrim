@@ -1,159 +1,90 @@
-# Turborepo starter
+# TokenTrim
 
-This Turborepo starter is maintained by the Turborepo core team.
+TokenTrim is an early-stage LLM cost optimizer. Its intended purpose is to help
+teams describe LLM workloads, compare current and optimized monthly spend, and
+review potential savings.
 
-## Using this example
+The repository currently contains the monorepo scaffold, a small Express API,
+and shared Drizzle/Neon database setup. The workload analysis and report
+experience are not implemented yet; the web app is still the Next.js starter
+page.
 
-Run the following command:
+## Current technology
 
-```sh
-npx create-turbo@latest
-```
+- Node.js `>=24`, pnpm `11.25.0`, and Turborepo `2.11`
+- TypeScript `7`
+- API: Express `5`, `tsx`, and `dotenv`
+- Database package: Drizzle ORM, Drizzle Kit, and Neon serverless PostgreSQL
+- Web: Next.js `16` and React `19`
+- Shared packages: `@repo/ui`, `@repo/db`, and shared ESLint/TypeScript configs
 
-## What's inside?
 
-This Turborepo includes the following packages/apps:
+## Installation
 
-### Apps and Packages
-
-- `docs`: a [Next.js](https://nextjs.org/) app
-- `web`: another [Next.js](https://nextjs.org/) app
-- `@repo/ui`: a stub React component library shared by both `web` and `docs` applications
-- `@repo/eslint-config`: `eslint` configurations (includes `@next/eslint-plugin-next` and `eslint-config-prettier`)
-- `@repo/typescript-config`: `tsconfig.json`s used throughout the monorepo
-
-Each package/app is 100% [TypeScript](https://www.typescriptlang.org/).
-
-### Utilities
-
-This Turborepo has some additional tools already setup for you:
-
-- [TypeScript](https://www.typescriptlang.org/) for static type checking
-- [ESLint](https://eslint.org/) for code linting
-- [Prettier](https://prettier.io) for code formatting
-
-### Build
-
-To build all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+Use Node.js 24 or later and pnpm 11.25.0:
 
 ```sh
-cd my-turborepo
-turbo build
+pnpm install
 ```
 
-Without global `turbo`, use your package manager:
+### Environment
+
+`packages/db/.env.example` contains the `DATABASE_URL` placeholder used by
+Drizzle Kit. Copy it and provide a Neon PostgreSQL connection string:
 
 ```sh
-cd my-turborepo
-npx turbo build
-pnpm exec turbo build
-pnpm exec turbo build
+cp packages/db/.env.example packages/db/.env
 ```
 
-You can build a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+The API's `apps/api/.env.example` is currently empty. The API reads `PORT` and
+defaults to `3000`. The web app also uses port `3000`, so the two apps cannot
+currently be started together without resolving their port configuration.
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+The API does not currently import or query `@repo/db`; setting `DATABASE_URL`
+in the API environment is therefore not needed for its existing health
+endpoint. A future API integration will need that variable in the API process
+environment as well.
+
+## Local development and scripts
+
+The root `dev` script runs `turbo run dev` for all packages. Until the API and
+web ports are distinct, start them separately:
 
 ```sh
-turbo build --filter=docs
+pnpm exec turbo run dev --filter=web
+pnpm exec turbo run dev --filter=api
 ```
 
-Without global `turbo`:
+Other root scripts:
 
 ```sh
-npx turbo build --filter=docs
-pnpm exec turbo build --filter=docs
-pnpm exec turbo build --filter=docs
+pnpm build
+pnpm check-types
+pnpm lint
 ```
 
-### Develop
-
-To develop all apps and packages, run the following command:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
+The API also has a `start` script, which runs the compiled server after a build:
 
 ```sh
-cd my-turborepo
-turbo dev
+pnpm --filter api start
 ```
 
-Without global `turbo`, use your package manager:
+Database package commands (require `DATABASE_URL` for Drizzle Kit):
 
 ```sh
-cd my-turborepo
-npx turbo dev
-pnpm exec turbo dev
-pnpm exec turbo dev
+pnpm --filter @repo/db db:generate
+pnpm --filter @repo/db db:migrate
+pnpm --filter @repo/db db:push
+pnpm --filter @repo/db db:studio
 ```
 
-You can develop a specific package by using a [filter](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters):
+## Implementation status
 
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
+Implemented: the API process, JSON request parsing, `/api/health` response,
+global error middleware, shared Neon/Drizzle client setup, and initial
+`reports`/`leads` schema definitions.
 
-```sh
-turbo dev --filter=web
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-pnpm exec turbo dev --filter=web
-```
-
-### Remote Caching
-
-> [!TIP]
-> Vercel Remote Cache is free for all plans. Get started today at [vercel.com](https://vercel.com/signup?utm_source=remote-cache-sdk&utm_campaign=free_remote_cache).
-
-Turborepo can use a technique known as [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching) to share cache artifacts across machines, enabling you to share build caches with your team and CI/CD pipelines.
-
-By default, Turborepo will cache locally. To enable Remote Caching you will need an account with Vercel. If you don't have an account you can [create one](https://vercel.com/signup?utm_source=turborepo-examples), then enter the following commands:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed (recommended):
-
-```sh
-cd my-turborepo
-turbo login
-```
-
-Without global `turbo`, use your package manager:
-
-```sh
-cd my-turborepo
-npx turbo login
-pnpm exec turbo login
-pnpm exec turbo login
-```
-
-This will authenticate the Turborepo CLI with your [Vercel account](https://vercel.com/docs/concepts/personal-accounts/overview).
-
-Next, you can link your Turborepo to your Remote Cache by running the following command from the root of your Turborepo:
-
-With [global `turbo`](https://turborepo.dev/docs/getting-started/installation#global-installation) installed:
-
-```sh
-turbo link
-```
-
-Without global `turbo`:
-
-```sh
-npx turbo link
-pnpm exec turbo link
-pnpm exec turbo link
-```
-
-## Useful Links
-
-Learn more about the power of Turborepo:
-
-- [Tasks](https://turborepo.dev/docs/crafting-your-repository/running-tasks)
-- [Caching](https://turborepo.dev/docs/crafting-your-repository/caching)
-- [Remote Caching](https://turborepo.dev/docs/core-concepts/remote-caching)
-- [Filtering](https://turborepo.dev/docs/crafting-your-repository/running-tasks#using-filters)
-- [Configuration Options](https://turborepo.dev/docs/reference/configuration)
-- [CLI Usage](https://turborepo.dev/docs/reference/command-line-reference)
+Planned or not implemented: workload/report APIs, request validation with Zod,
+the deterministic cost engine, LLM integration, email capture behavior, and a
+TokenTrim-specific web experience. The database schemas are not yet used by API
+routes, and no SQL migration files have been generated.

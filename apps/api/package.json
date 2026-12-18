@@ -8,7 +8,7 @@
     "build": "tsc --rootDir src --outDir dist",
     "start": "node dist/index.js",
     "check-types": "tsc --noEmit",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "node --import tsx --test test/cost-engine.test.mjs"
   },
   "keywords": [],
   "author": "Amaan Zaidi",

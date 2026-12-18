@@ -1,6 +1,6 @@
 import { db, reports } from "@repo/db";
 import type { z } from "zod";
-import type { OptimizationResult } from "../../utils/costOptimisation.js";
+import type { OptimizationResult } from "../../utils/cost-engine/index.js";
 import { workloadSchema } from "./workload.schema.js";
 
 type Workload = z.infer<typeof workloadSchema>;

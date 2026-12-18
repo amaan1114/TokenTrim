@@ -1,0 +1,46 @@
+# Tests
+
+## Cost optimization engine
+
+The API uses Node.js's built-in `node:test` runner with `tsx` to load the
+TypeScript engine. Run the suite with:
+
+```sh
+pnpm --filter api test
+```
+
+The current suite contains 18 passing tests in
+`apps/api/test/cost-engine.test.mjs`:
+
+- Baseline monthly input/output token volumes and cost using configured model
+  rates.
+- Cheapest model selection within the requested task/quality candidate list,
+  and retaining the current model when eligible alternatives cost more.
+- Prompt-cache read/write pricing and savings for repeated input.
+- Batch savings on eligible uncached traffic, including an engine-level test
+  with a test-only batch multiplier. The checked-in model configuration has no
+  verified batch multipliers, so it skips batch optimization.
+- Weighted 30% routing-cost arithmetic.
+- The 20% committed-capacity assumption applied once.
+- Sequential savings breakdown consistency, including prevention of
+  double-counting.
+- Aggregation of multiple workloads and zero-token/zero-request calculations.
+- Missing current-model pricing, missing candidate pricing, invalid model IDs,
+  and negative request counts.
+- Savings capped at the original monthly cost, plus configuration warnings,
+  top alternatives, and skipped optimizations for the current configuration.
+
+## Not yet tested
+
+- The routing helper's weighted calculation is tested, but an end-to-end
+  routing recommendation is not: after downgrade selection, the current shared
+  quality-candidate list has no cheaper candidate left for routing.
+- Batch calculation is exercised with a test-only multiplier override; no
+  configured provider currently has a verified batch multiplier.
+- No HTTP/controller or database-backed report-creation integration tests are
+  present. The suite does not connect to PostgreSQL or verify persisted report
+  rows.
+- Cache retention duration and multiple distinct cache prefixes are not tested;
+  neither is represented in the workload input.
+- Zero requests are accepted by the standalone engine, but `workloadSchema`
+  currently requires `requestsPerMonth` to be positive at the API boundary.

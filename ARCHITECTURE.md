@@ -5,9 +5,10 @@
 TokenTrim is in its initial implementation stage. The repository has an Express
 API, a Next.js starter app, and a shared Drizzle/Neon database package. The API
 has a Groq-backed workload extraction endpoint and a validated report-creation
-path. Report persistence is wired but gated because the cost optimization
-engine is still a stub. The report retrieval and model-list handlers are not
-implemented.
+path integrated with the deterministic cost optimization engine. Report
+creation is wired to persistence. The report retrieval handler and
+TokenTrim-specific web experience are not implemented; the model-list handler
+returns the configured model catalog.
 
 ## Components
 
@@ -36,19 +37,68 @@ response at `/api/health`, mounts the report router at `/api`, and registers
   Groq structured output, and validates the response with `workloadSchema`.
 - `POST /api/reports`: validates workload fields with `workloadSchema`.
   URL-encoded numeric values are converted from strings before validation.
-  The service hashes a random UUID with bcryptjs, calls the cost optimization
-  engine, and passes the workload and result to the repository.
-- `GET /api/reports/:id` and `GET /api/models`: routes are registered, but
-  their controller functions are empty.
-
-The cost optimization engine currently returns `undefined`. The report service
-responds with HTTP 501 in that case, before calling the repository, so the
-report insert is not yet reached. The repository implementation maps a
-successful result into the `reports` table.
+  The service passes the validated workload to the cost optimization engine,
+  hashes a random UUID with bcryptjs after optimization succeeds, and passes
+  the workload and result to the repository. Engine validation failures are
+  converted to HTTP 400 responses.
+- `GET /api/reports/:id`: the route is registered, but its controller is empty.
+- `GET /api/models`: returns `MODEL_CATALOG` using the API's standard response
+  envelope.
 
 The API imports the database through the report repository. The database
 client reads `DATABASE_URL` and throws if it is missing when imported, so this
 configuration is required by the API process.
+
+### Cost optimization engine
+
+`apps/api/src/utils/cost-engine` contains the synchronous
+`optimizeWorkloads(workloads, options?)` engine and its calculation modules.
+It imports model, price, and model-tier configuration, but does not depend on
+Express, Drizzle, PostgreSQL, or external services. This keeps cost calculation
+deterministic and independently testable; database persistence remains in the
+report repository.
+
+The report controller validates the submitted workload with `workloadSchema`.
+`createReportService` passes it to the engine as a one-item workload array.
+The engine also validates non-negative integer request/token counts, shares,
+the current model ID, and the selected model's pricing. The public engine
+accepts multiple workloads even though the current report form submits one.
+
+The engine uses:
+
+- `MODEL_CATALOG` to validate provider/model IDs and obtain model descriptions
+  and catalog tiers.
+- `MODEL_PRICING` for standard and long-context token prices, optional cache
+  prices, and optional batch multipliers.
+- `MODEL_TIERS` for the allowed candidates for each task type and quality
+  requirement.
+
+Its per-workload flow is sequential:
+
+1. Calculate monthly input/output token volumes and current cost.
+2. Select the cheapest candidate with both catalog and pricing entries; retain
+   the current model if no eligible candidate is cheaper.
+3. Calculate caching savings on the selected model when cache-read and
+   cache-write prices are available.
+4. Apply batch pricing only to the configured eligible share of uncached input
+   and output spend. A null multiplier skips this optimization.
+5. Attempt a configurable weighted routing split on the post-batch cost.
+6. Apply the assumed Meterline discount once to the remaining spend.
+
+The result includes summary costs and savings, a savings breakdown,
+per-workload recommendations with up to three alternatives, assumptions,
+skipped-optimization reasons, and configuration warnings. Costs are rounded to
+six decimal places after calculation, and the engine caps optimized spend at
+the original cost.
+
+Current configuration limits are surfaced rather than guessed. All batch
+multipliers are null. Several catalog and pricing IDs do not match, and Google
+has cached-input prices but no cache-write prices. Routing uses the same
+quality-eligible candidate list as downgrade selection; because downgrade
+selects the cheapest candidate, the current flow has no cheaper eligible model
+left to route to and skips routing. The Meterline 20% discount and the cache
+write/read pattern are explicit assignment/modeling assumptions, not verified
+provider or commercial guarantees.
 
 ### Database package
 
@@ -126,12 +176,13 @@ concurrently currently requires resolving that collision.
    JSON schema derived from `workloadSchema`; the returned JSON is checked
    against that Zod schema.
 4. `POST /api/reports` normalizes URL-encoded numeric values and validates the
-   workload. Its service generates a bcrypt-based public ID and calls the
-   optimizer. Since the optimizer currently returns `undefined`, the service
-   responds with HTTP 501 and does not call the repository.
-5. Once an optimizer result is available, the repository can insert the
-   workload and result into `reports` through `@repo/db`.
-6. Errors reaching `globalErrorHandler` are logged and returned as HTTP error
+   workload. The service calls `optimizeWorkloads([workload])`; engine
+   validation errors become HTTP 400 responses.
+5. On successful optimization, the service creates the bcrypt-based public ID
+   and the repository inserts the workload and result into `reports` through
+   `@repo/db`.
+6. `GET /api/models` returns the configured `MODEL_CATALOG`.
+7. Errors reaching `globalErrorHandler` are logged and returned as HTTP error
    responses.
 
 ```mermaid
@@ -143,8 +194,15 @@ flowchart LR
   health["/api/health<br/>static health response"]
   extract["POST /api/intake/extract"]
   create["POST /api/reports"]
+  models["GET /api/models"]
+  reportController["Report controller"]
   groq["Groq structured output"]
-  optimizer["Cost optimization engine<br/>stub: no result yet"]
+  schema["workloadSchema<br/>validated workload"]
+  service["createReportService"]
+  catalog["MODEL_CATALOG"]
+  pricing["MODEL_PRICING"]
+  tiers["MODEL_TIERS"]
+  optimizer["Cost optimization engine<br/>monthly costs + sequential strategies"]
   repository["Report repository"]
   db["@repo/db<br/>Drizzle + Neon HTTP client"]
   neon["Neon PostgreSQL"]
@@ -157,9 +215,19 @@ flowchart LR
   middleware --> health
   middleware --> extract
   middleware --> create
+  middleware --> models
   extract --> groq
-  create --> optimizer
-  optimizer -. "no result; service returns HTTP 501" .-> repository
+  extract -. "schema validation" .-> schema
+  models --> catalog
+  create --> reportController
+  reportController --> schema
+  schema --> service
+  service --> optimizer
+  catalog --> optimizer
+  pricing --> optimizer
+  tiers --> optimizer
+  optimizer --> service
+  service --> repository
   repository --> db
   db --> neon
   neon --> reports
@@ -170,7 +238,9 @@ flowchart LR
 
 ## Planned work
 
-The next planned work is to implement `GET /api/reports/:id` and
-`GET /api/models`, build the deterministic cost optimization engine, integrate
-its calculations into report creation, and test the complete creation and
-retrieval flow. Email capture and product UI integration are not implemented.
+The report retrieval controller (`GET /api/reports/:id`), lead/email capture,
+public report experience, and TokenTrim frontend are not implemented. The
+current configuration also needs pricing/catalog ID reconciliation and a
+separate quality policy for easy-request routing before those optimizations
+can be active. A live database-backed report flow has not been tested, and no
+SQL migration files are present.

@@ -4,10 +4,10 @@ TokenTrim is an early-stage LLM cost optimizer. Its intended purpose is to help
 teams describe LLM workloads, compare current and optimized monthly spend, and
 review potential savings.
 
-The repository currently contains the monorepo scaffold, a small Express API,
-and shared Drizzle/Neon database setup. The workload analysis and report
-experience are not implemented yet; the web app is still the Next.js starter
-page.
+The repository contains the monorepo scaffold, an Express API, shared
+Drizzle/Neon database setup, and a deterministic API-side cost engine with
+report persistence. The web app is still the Next.js starter page, so the
+TokenTrim-specific report experience is not implemented yet.
 
 ## Current technology
 
@@ -17,7 +17,6 @@ page.
 - Database package: Drizzle ORM, Drizzle Kit, and Neon serverless PostgreSQL
 - Web: Next.js `16` and React `19`
 - Shared packages: `@repo/ui`, `@repo/db`, and shared ESLint/TypeScript configs
-
 
 ## Installation
 
@@ -36,14 +35,10 @@ Drizzle Kit. Copy it and provide a Neon PostgreSQL connection string:
 cp packages/db/.env.example packages/db/.env
 ```
 
-The API's `apps/api/.env.example` is currently empty. The API reads `PORT` and
-defaults to `3000`. The web app also uses port `3000`, so the two apps cannot
-currently be started together without resolving their port configuration.
-
-The API does not currently import or query `@repo/db`; setting `DATABASE_URL`
-in the API environment is therefore not needed for its existing health
-endpoint. A future API integration will need that variable in the API process
-environment as well.
+The API reads `PORT` and defaults to `3000`. The web app also uses port `3000`,
+so the two apps cannot currently be started together without resolving their
+port configuration. The API initializes `@repo/db` for report persistence, so
+`DATABASE_URL` must be available in the API process before it starts.
 
 ## Local development and scripts
 
@@ -80,11 +75,23 @@ pnpm --filter @repo/db db:studio
 
 ## Implementation status
 
-Implemented: the API process, JSON request parsing, `/api/health` response,
-global error middleware, shared Neon/Drizzle client setup, and initial
-`reports`/`leads` schema definitions.
+Implemented so far:
 
-Planned or not implemented: workload/report APIs, request validation with Zod,
-the deterministic cost engine, LLM integration, email capture behavior, and a
-TokenTrim-specific web experience. The database schemas are not yet used by API
-routes, and no SQL migration files have been generated.
+- The API process, `/api/health`, workload extraction, Zod validation,
+  `GET /api/models`, and a report-creation path wired to Drizzle persistence.
+- A deterministic, API-independent cost engine for monthly input/output cost,
+  quality-constrained model recommendations, configured cache and batch
+  calculations, weighted routing calculations, and the assumed Meterline
+  committed-capacity discount.
+- Optimization summaries, savings breakdowns, per-workload recommendations,
+  assumptions, skipped-optimization reasons, and configuration warnings.
+
+The application is not complete. `GET /api/reports/:id` (public report
+retrieval), lead capture, email integration, and the TokenTrim frontend are
+still pending. Current pricing configuration has no verified batch multipliers,
+and the shared quality candidate policy prevents routing from finding a
+cheaper candidate after downgrade selection. No SQL migration files or
+database-backed integration tests are present.
+
+See the [cost engine documentation](./apps/api/src/utils/cost-engine/README.md)
+for its calculation order, assumptions, and known catalog/pricing gaps.

@@ -6,6 +6,7 @@ import {
 import { HttpError } from "../../utils/httpError.js";
 import { httpResponse } from "../../utils/httpResponse.js";
 import { workloadSchema } from "./workload.schema.js";
+import { MODEL_CATALOG } from "../../config/models.js";
 
 // Set of workload fields that should be treated as numeric values
 const numericWorkloadFields = new Set([
@@ -93,4 +94,10 @@ export const getModelsController = async (
   req: Request,
   res: Response,
   next: NextFunction,
-) => {};
+) => {
+  try {
+    httpResponse(res, req, next, "Models retrieved successfully", MODEL_CATALOG);
+  } catch (error) {
+    next(error);
+  }
+};

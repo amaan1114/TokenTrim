@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from "express";
 import {
   createReportService,
   extractReportService,
+  getPublicReportService,
 } from "./report.services.js";
 import { HttpError } from "../../utils/httpError.js";
 import { httpResponse } from "../../utils/httpResponse.js";
@@ -84,20 +85,40 @@ export const createReportController = async (
   }
 };
 
-export const getReportsController = async (
-  req: Request,
-  res: Response,
-  next: NextFunction,
-) => {};
-
 export const getModelsController = async (
   req: Request,
   res: Response,
   next: NextFunction,
 ) => {
   try {
-    httpResponse(res, req, next, "Models retrieved successfully", MODEL_CATALOG);
+    httpResponse(
+      res,
+      req,
+      next,
+      "Models retrieved successfully",
+      MODEL_CATALOG,
+    );
   } catch (error) {
     next(error);
   }
 };
+
+export const getPublicReportController = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  try {
+    const publicId = req.params.publicId;
+    if (typeof publicId !== "string" || publicId.length === 0) {
+      throw new HttpError(400, "A public report ID is required");
+    }
+
+    const report = await getPublicReportService(publicId);
+    httpResponse(res, req, next, "Report retrieved successfully", report);
+  } catch (error) {
+    next(error);
+  }
+};
+
+

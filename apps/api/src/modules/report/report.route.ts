@@ -1,13 +1,15 @@
-import express from 'express';
-import {extractReportController,createReportController,getReportsController,getModelsController} from './report.controller.js';
+import express from "express";
+import {
+  extractReportController,
+  createReportController,
+  getPublicReportController,
+  getModelsController,
+} from "./report.controller.js";
 
 export const reportRouter: express.Router = express.Router();
 
-reportRouter.post('/intake/extract',extractReportController);
-reportRouter.post('/reports',createReportController);
+reportRouter.post("/intake/extract", extractReportController);
+reportRouter.post("/", createReportController);
 
-reportRouter.get('/reports/:id',getReportsController);
-
-reportRouter.get('/models',getModelsController);
-
-
+reportRouter.get("/models", getModelsController);
+reportRouter.get("/:publicId", getPublicReportController);

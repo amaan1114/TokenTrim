@@ -84,3 +84,33 @@
   - Resolve the quality-eligible routing candidate policy and catalog/pricing
     mismatches.
   - Implement report retrieval, lead/email flows, and the TokenTrim frontend.
+
+## Day 4 — 2026-12-19
+
+- **Actual hours worked:** 3
+- **Shipped work completed today:**
+  - Added public report retrieval at `GET /api/reports/:publicId`. The
+    repository looks up the report by its unique public ID and selects only
+    calculation fields; the service builds an explicit response projection
+    without internal database IDs, stored workload input, or lead/contact
+    data.
+  - Implemented `POST /api/leads` with Zod validation. `reportId` and `email`
+    are required; `company`, `role`, and `spendBand` are optional. The
+    repository associates the lead with its report and persists it through
+    Drizzle.
+  - Added Resend report-link email delivery after successful lead persistence.
+    The service resolves the report's public ID and sends a link built from
+    `FRONTEND_URL`. Credentials and sender configuration are read from
+    `RESEND_API_KEY` and `RESEND_FROM_EMAIL`, not embedded in source.
+  - Added lead-schema and share-URL unit coverage. The API test command
+    completed with 22 passing tests; API typecheck and build also passed.
+- **Actual blockers, if any:** None
+- **Tomorrow's plan:**
+  - Day 5 — December 20, 2026: begin frontend development separately with
+    Claude.
+  - Build a responsive workload input interface for manual and
+    natural-language workload entry.
+  - Develop the report generation experience and cost-comparison results
+    dashboard with savings breakdowns and visualizations.
+  - Add lead capture and public report-sharing UI, integrate the API, and test
+    the end-to-end experience.

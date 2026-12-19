@@ -8,7 +8,7 @@
     "build": "tsc --rootDir src --outDir dist",
     "start": "node dist/index.js",
     "check-types": "tsc --noEmit",
-    "test": "node --import tsx --test test/cost-engine.test.mjs"
+    "test": "node --import tsx --test test/*.test.mjs"
   },
   "keywords": [],
   "author": "Amaan Zaidi",
@@ -22,6 +22,7 @@
     "express": "^5.3.0",
     "groq-sdk": "^1.6.0",
     "helmet": "^9.0.0",
+    "resend": "^6.49.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

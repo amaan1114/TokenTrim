@@ -35,6 +35,15 @@ Drizzle Kit. Copy it and provide a Neon PostgreSQL connection string:
 cp packages/db/.env.example packages/db/.env
 ```
 
+Copy the API environment template. Add `DATABASE_URL` (it is not included in
+the template) and configure `FRONTEND_URL`, `RESEND_API_KEY`, and
+`RESEND_FROM_EMAIL` for report-link email delivery. Resend credentials stay in
+the API environment and must not be exposed to the browser:
+
+```sh
+cp apps/api/.env.example apps/api/.env
+```
+
 The API reads `PORT` and defaults to `3000`. The web app also uses port `3000`,
 so the two apps cannot currently be started together without resolving their
 port configuration. The API initializes `@repo/db` for report persistence, so
@@ -78,7 +87,11 @@ pnpm --filter @repo/db db:studio
 Implemented so far:
 
 - The API process, `/api/health`, workload extraction, Zod validation,
-  `GET /api/models`, and a report-creation path wired to Drizzle persistence.
+  `POST /api/reports`, `GET /api/reports/models`, and public report retrieval
+  at `GET /api/reports/:publicId`.
+- Lead capture at `POST /api/leads`, with email delivery of the report's
+  public link through Resend when `RESEND_API_KEY`, `RESEND_FROM_EMAIL`, and
+  `FRONTEND_URL` are configured.
 - A deterministic, API-independent cost engine for monthly input/output cost,
   quality-constrained model recommendations, configured cache and batch
   calculations, weighted routing calculations, and the assumed Meterline
@@ -86,12 +99,16 @@ Implemented so far:
 - Optimization summaries, savings breakdowns, per-workload recommendations,
   assumptions, skipped-optimization reasons, and configuration warnings.
 
-The application is not complete. `GET /api/reports/:id` (public report
-retrieval), lead capture, email integration, and the TokenTrim frontend are
-still pending. Current pricing configuration has no verified batch multipliers,
+The application is not complete. Lead storage and report-link email sending
+are implemented, but delivery requires Resend configuration. The public report
+frontend experience and TokenTrim UI are still pending. Current pricing
+configuration has no verified batch multipliers,
 and the shared quality candidate policy prevents routing from finding a
 cheaper candidate after downgrade selection. No SQL migration files or
-database-backed integration tests are present.
+database-backed integration tests are present. The current public report route
+is `GET /api/reports/:publicId`; `GET /api/public/reports/:publicId` is not
+registered. The test suite checks lead validation and report-link URL building
+but does not test database persistence or Resend delivery.
 
 See the [cost engine documentation](./apps/api/src/utils/cost-engine/README.md)
 for its calculation order, assumptions, and known catalog/pricing gaps.

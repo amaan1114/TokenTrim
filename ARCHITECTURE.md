@@ -2,13 +2,11 @@
 
 ## Current status
 
-TokenTrim is in its initial implementation stage. The repository has an Express
-API, a Next.js starter app, and a shared Drizzle/Neon database package. The API
-has a Groq-backed workload extraction endpoint and a validated report-creation
-path integrated with the deterministic cost optimization engine. Report
-creation is wired to persistence. The report retrieval handler and
-TokenTrim-specific web experience are not implemented; the model-list handler
-returns the configured model catalog.
+TokenTrim has an Express API, a Next.js starter app, and a shared Drizzle/Neon
+database package. The API has Groq-backed workload extraction, validated report
+creation integrated with the deterministic cost engine, public report
+retrieval, lead capture, and Resend-based report-link delivery. The
+TokenTrim-specific frontend experience is not implemented.
 
 ## Components
 
@@ -30,10 +28,11 @@ imports the Express app, and starts the server using `PORT` or the default
 `3000`.
 
 The Express app enables JSON and URL-encoded form parsing, mounts a health
-response at `/api/health`, mounts the report router at `/api`, and registers
-`globalErrorHandler` after the routes. The report router declares:
+response at `/api/health`, mounts the report router at `/api/reports` and the
+leads router at `/api/leads`, and registers `globalErrorHandler` after the
+routes. Its endpoints are:
 
-- `POST /api/intake/extract`: accepts a JSON body containing `text`, invokes
+- `POST /api/reports/intake/extract`: accepts a JSON body containing `text`, invokes
   Groq structured output, and validates the response with `workloadSchema`.
 - `POST /api/reports`: validates workload fields with `workloadSchema`.
   URL-encoded numeric values are converted from strings before validation.
@@ -41,9 +40,23 @@ response at `/api/health`, mounts the report router at `/api`, and registers
   hashes a random UUID with bcryptjs after optimization succeeds, and passes
   the workload and result to the repository. Engine validation failures are
   converted to HTTP 400 responses.
-- `GET /api/reports/:id`: the route is registered, but its controller is empty.
-- `GET /api/models`: returns `MODEL_CATALOG` using the API's standard response
+- `GET /api/reports/models`: returns `MODEL_CATALOG` using the API's standard response
   envelope.
+- `GET /api/reports/:publicId`: retrieves the public allowlisted report projection.
+- `POST /api/leads`: validates contact fields, stores a lead linked to the
+  report UUID, resolves that report's public ID, and sends a report link to the
+  submitted email through Resend.
+
+The public report API currently uses `GET /api/reports/:publicId`. The requested
+`GET /api/public/reports/:publicId` path is not registered.
+
+For public retrieval, `getPublicReportRepo` looks up the row by `publicId` and
+selects only calculation results and summary cost columns.
+`getPublicReportService` projects the response to public summary, breakdown,
+recommendations, assumptions, and optimization/configuration notes. It omits
+the database UUID, public ID, raw `workloads`, and lead data; the query does not
+join the leads table. This endpoint is unauthenticated, so anyone with the
+public ID can read the projected report.
 
 The API imports the database through the report repository. The database
 client reads `DATABASE_URL` and throws if it is missing when imported, so this
@@ -146,21 +159,26 @@ check constraints.
 
 - UUID primary key `id` with a generated default.
 - Required `report_id`, referencing `reports.id`.
-- Required `email` and `spend_band`.
-- Nullable `company` and `role`.
+- Required `email`.
+- Nullable `company`, `role`, and `spend_band`.
 - `created_at` with a database default of the current time.
 
-The schema does not automatically create leads. The intended application flow
-is to insert a lead only after someone submits their email after viewing a
-report; that endpoint and behavior are not implemented.
+The API inserts a lead after the user submits the lead form. `reportId` and
+`email` are required; `company`, `role`, and `spendBand` are nullable optional
+fields. It then emails the user a public report URL. The current schema has no
+name column, so the form does not accept a name field.
 
 ## Environment configuration
 
 - `packages/db/.env.example` contains an empty `DATABASE_URL` placeholder.
   Drizzle Kit loads the package-local `.env` when its commands run.
-- `apps/api/.env.example` is currently empty. The API reads `PORT`, defaulting
-  to `3000`, plus `GROQ_API_KEY` and `GROQ_MODEL` (default
-  `openai/gpt-oss-20b`).
+- `apps/api/.env.example` documents `FRONTEND_URL`, `RESEND_API_KEY`, and
+  `RESEND_FROM_EMAIL`. The API also reads `PORT`, defaulting to `3000`,
+  `GROQ_API_KEY`, and `GROQ_MODEL` (default `openai/gpt-oss-20b`). Resend
+  credentials remain server-side. Email sending fails if required mail
+  configuration is missing; lead data is stored before the email request.
+  `DATABASE_URL` must also be set in the API process; it is not currently
+  included in `apps/api/.env.example`.
 - The database client reads `DATABASE_URL` from the process environment.
   The report repository imports the client through the API module graph.
 
@@ -170,9 +188,9 @@ concurrently currently requires resolving that collision.
 ## Current data flow
 
 1. The API entry point loads environment variables and starts the Express app.
-2. Express parses JSON and URL-encoded requests and mounts the health and
-   report routes.
-3. `POST /api/intake/extract` sends the supplied text to Groq using a strict
+2. Express parses JSON and URL-encoded requests and mounts the health, report,
+   and leads routes.
+3. `POST /api/reports/intake/extract` sends the supplied text to Groq using a strict
    JSON schema derived from `workloadSchema`; the returned JSON is checked
    against that Zod schema.
 4. `POST /api/reports` normalizes URL-encoded numeric values and validates the
@@ -181,8 +199,14 @@ concurrently currently requires resolving that collision.
 5. On successful optimization, the service creates the bcrypt-based public ID
    and the repository inserts the workload and result into `reports` through
    `@repo/db`.
-6. `GET /api/models` returns the configured `MODEL_CATALOG`.
-7. Errors reaching `globalErrorHandler` are logged and returned as HTTP error
+6. `POST /api/leads` validates email and report UUID, inserts the lead, reads
+   the linked report's public ID, and sends the user a link at
+   `FRONTEND_URL/<publicId>` with Resend. If email delivery fails, the stored
+   lead remains; the error reaches `globalErrorHandler`, which logs the error
+   and returns a generic server response.
+7. `GET /api/reports/models` returns the configured `MODEL_CATALOG`;
+   `GET /api/reports/:publicId` returns the public report projection.
+8. Errors reaching `globalErrorHandler` are logged and returned as HTTP error
    responses.
 
 ```mermaid
@@ -192,18 +216,27 @@ flowchart LR
   api["apps/api<br/>Express server"]
   middleware["JSON and URL-encoded parsers"]
   health["/api/health<br/>static health response"]
-  extract["POST /api/intake/extract"]
+  extract["POST /api/reports/intake/extract"]
   create["POST /api/reports"]
-  models["GET /api/models"]
-  reportController["Report controller"]
+  publicReport["GET /api/reports/:publicId"]
+  createLead["POST /api/leads"]
+  models["GET /api/reports/models"]
+  createReportController["createReportController"]
+  publicReportController["getPublicReportController"]
+  leadController["Lead controller"]
   groq["Groq structured output"]
   schema["workloadSchema<br/>validated workload"]
+  leadSchema["createLeadSchema<br/>validated lead"]
   service["createReportService"]
+  publicReportService["getPublicReportService"]
+  leadService["createLeadService"]
   catalog["MODEL_CATALOG"]
   pricing["MODEL_PRICING"]
   tiers["MODEL_TIERS"]
   optimizer["Cost optimization engine<br/>monthly costs + sequential strategies"]
-  repository["Report repository"]
+  repository["Report repository<br/>publicId lookup + safe projection"]
+  leadRepository["Lead repository<br/>insert + report publicId"]
+  resend["Resend"]
   db["@repo/db<br/>Drizzle + Neon HTTP client"]
   neon["Neon PostgreSQL"]
   reports["reports"]
@@ -215,12 +248,16 @@ flowchart LR
   middleware --> health
   middleware --> extract
   middleware --> create
+  middleware --> publicReport
+  middleware --> createLead
   middleware --> models
   extract --> groq
   extract -. "schema validation" .-> schema
   models --> catalog
-  create --> reportController
-  reportController --> schema
+  create --> createReportController
+  createReportController --> schema
+  publicReport --> publicReportController
+  publicReportController --> publicReportService
   schema --> service
   service --> optimizer
   catalog --> optimizer
@@ -228,6 +265,14 @@ flowchart LR
   tiers --> optimizer
   optimizer --> service
   service --> repository
+  publicReportService --> repository
+  createLead --> leadController
+  leadController --> leadSchema
+  leadSchema --> leadService
+  leadService --> leadRepository
+  leadRepository --> leads
+  leadRepository --> reports
+  leadService --> resend
   repository --> db
   db --> neon
   neon --> reports
@@ -238,9 +283,11 @@ flowchart LR
 
 ## Planned work
 
-The report retrieval controller (`GET /api/reports/:id`), lead/email capture,
-public report experience, and TokenTrim frontend are not implemented. The
-current configuration also needs pricing/catalog ID reconciliation and a
-separate quality policy for easy-request routing before those optimizations
-can be active. A live database-backed report flow has not been tested, and no
-SQL migration files are present.
+The public report API is implemented at `GET /api/reports/:publicId`; the
+requested `/api/public/reports/:publicId` path remains a gap. The public report
+frontend and TokenTrim UI are not implemented. Report-link delivery requires
+valid Resend credentials and a configured sender. Automated tests do not cover
+database-backed report/lead flows or Resend delivery. The current configuration
+also needs pricing/catalog ID reconciliation and a separate quality policy for
+easy-request routing before those optimizations can be active. No SQL migration
+files are present.

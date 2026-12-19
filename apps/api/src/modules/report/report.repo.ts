@@ -37,3 +37,16 @@ export async function createReportRepo({
 
   return report;
 }
+
+export async function getPublicReportRepo(publicId: string) {
+  return db.query.reports.findFirst({
+    where: (report, { eq }) => eq(report.publicId, publicId),
+    columns: {
+      results: true,
+      currentMonthlyCost: true,
+      optimizedMonthlyCost: true,
+      monthlySavings: true,
+      annualSavings: true,
+    },
+  });
+}

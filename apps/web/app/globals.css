@@ -1,50 +1,88 @@
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+@import "tailwindcss";
+
+/*
+  TokenTrim design tokens.
+  Domain: ledger / receipt / meter. Paper-and-ink surfaces, hairline rules,
+  monospaced tabular figures, and one accent ("trim" green) reserved for savings.
+*/
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
+
+  --color-paper: #f8f7f3;
+  --color-surface: #ffffff;
+  --color-sunken: #f0eee8;
+  --color-ink: #14171a;
+  --color-ink-2: #4b5258;
+  --color-ink-3: #7b8289;
+  --color-rule: #e4e1d8;
+  --color-rule-strong: #cdc9bc;
+  --color-trim: #0f7a4d;
+  --color-trim-soft: #e3f3eb;
+  --color-trim-ink: #0a5535;
+  --color-toll: #b4620a;
+  --color-toll-soft: #fbeedc;
+  --color-alarm: #b42318;
+  --color-alarm-soft: #fdecea;
+  --color-chart-current: #a8a396;
+  --color-chart-input: #2f3a45;
+  --color-chart-output: #6d7b88;
+  --color-chart-cache: #0f7a4d;
+
+  --radius-control: 8px;
+  --radius-panel: 12px;
+
+  --shadow-lift: 0 1px 2px rgb(20 23 26 / 0.04), 0 8px 24px -12px rgb(20 23 26 / 0.12);
+  --ease-out-quart: cubic-bezier(0.25, 1, 0.5, 1);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
 }
 
-html,
 body {
-  max-width: 100vw;
-  overflow-x: hidden;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
-body {
-  color: var(--foreground);
-  background: var(--background);
-}
-
-* {
-  box-sizing: border-box;
-  padding: 0;
-  margin: 0;
-}
-
-a {
-  color: inherit;
-  text-decoration: none;
-}
-
-.imgDark {
-  display: none;
-}
-
-@media (prefers-color-scheme: dark) {
-  html {
-    color-scheme: dark;
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
   }
+}
 
-  .imgLight {
-    display: none;
-  }
-  .imgDark {
-    display: unset;
-  }
+::selection { background: var(--color-trim-soft); color: var(--color-trim-ink); }
+
+:focus-visible {
+  outline: 2px solid var(--color-trim);
+  outline-offset: 2px;
+}
+
+h1, h2, h3 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum"; }
+
+/* Ledger ruling: faint horizontal lines used as the product's signature texture */
+.ledger-lines {
+  background-image: repeating-linear-gradient(
+    to bottom, transparent 0, transparent 31px, var(--color-rule) 31px, var(--color-rule) 32px
+  );
+}
+
+@keyframes sweep {
+  from { transform: scaleX(0); }
+  to { transform: scaleX(1); }
+}
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }

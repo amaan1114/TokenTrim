@@ -246,7 +246,7 @@ export const MODEL_PRICING: ModelPricing[] = [
 
   {
     providerId: "mistral",
-    modelId: "mistral-small-4",
+    modelId: "mistral-small-2603",
     currency: "USD",
     unit: "per_1m_tokens",
     standard: {
@@ -261,7 +261,7 @@ export const MODEL_PRICING: ModelPricing[] = [
 
   {
     providerId: "mistral",
-    modelId: "ministral-3-8b",
+    modelId: "ministral-8b-2512",
     currency: "USD",
     unit: "per_1m_tokens",
     standard: {

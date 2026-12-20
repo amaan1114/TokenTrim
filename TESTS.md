@@ -53,3 +53,13 @@ The current suite contains 22 passing tests: 18 cost-engine tests in
   neither is represented in the workload input.
 - Zero requests are accepted by the standalone engine, but `workloadSchema`
   currently requires `requestsPerMonth` to be positive at the API boundary.
+
+## Web app
+
+`apps/web` has no automated tests. Its checks are `pnpm --filter web lint`,
+`check-types`, and `build`. The form, English-description, analysis, report, and
+lead-form flows were exercised manually in a browser against a stand-in server
+that used the API's real cost engine and schemas with an in-memory store, and the
+real API's `/api/health`, `/api/reports/models`, and unknown-report 404 were
+checked against the Neon database. A report was not created through the real
+database from the web app.

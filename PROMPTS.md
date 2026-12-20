@@ -23,3 +23,10 @@ quality requirement are enums defined in `workload.schema.ts`; the numeric
 fields are validated there as integers or shares in the range from 0 to 1.
 
 The configured model is `GROQ_MODEL`, defaulting to `openai/gpt-oss-20b`.
+
+## Example prompts in the web app
+
+`apps/web/lib/example-prompts.ts` holds the starter text offered in the
+plain-English box. Each prompt names a model from `MODEL_CATALOG` together with
+its id (for example `Claude Sonnet 5.5 (claude-sonnet-5-5)`), so the extractor
+can return a model that exists in the catalog and has pricing.

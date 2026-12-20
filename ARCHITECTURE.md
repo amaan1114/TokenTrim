@@ -2,11 +2,12 @@
 
 ## Current status
 
-TokenTrim has an Express API, a Next.js starter app, and a shared Drizzle/Neon
+TokenTrim has an Express API, a Next.js web app, and a shared Drizzle/Neon
 database package. The API has Groq-backed workload extraction, validated report
 creation integrated with the deterministic cost engine, public report
-retrieval, lead capture, and Resend-based report-link delivery. The
-TokenTrim-specific frontend experience is not implemented.
+retrieval, lead capture, and Resend-based report-link delivery. The web app
+covers the full journey (landing page, workload input, analysis progress, public
+report, lead capture) and talks to the API through a same-origin proxy.
 
 ## Components
 
@@ -18,14 +19,39 @@ TokenTrim-specific frontend experience is not implemented.
 
 ### Web application
 
-`apps/web` uses Next.js 16 and React 19. Its current page is the default
-Turborepo/Next.js starter experience and does not make API requests.
+`apps/web` uses Next.js 16 (App Router), React 19, and Tailwind CSS 4. Routes:
+
+- `/`: landing page.
+- `/analyze`: a structured form (React Hook Form + Zod, mirroring
+  `workloadSchema`) or a plain-English box. Both lead to an analysis screen that
+  calls the API and then navigates to the report.
+- `/reports/[id]`: the report, where `id` is the report's `publicId`. It renders
+  only the fields of the public projection. A lead form appears only in the
+  browser that created the report.
+
+Folders: `lib/` holds only the API layer (`axios.ts`, `api/reports.ts`,
+`api/leads.ts`, plus the example prompts); `hooks/`, `utils/`, `validations/`,
+`constants/`, `types/`, and `components/` hold everything else.
+
+The API has no CORS middleware, so the browser calls same-origin `/api/*` and
+`next.config.js` rewrites it to `API_URL` (default `http://localhost:8080`). The
+axios instance unwraps the API's `{ success, message, data }` envelope and turns
+failures into an `Error` carrying the server's message and HTTP status.
+
+The `publicId` is a bcrypt hash, so it contains `$` and `/`. URLs and API paths
+percent-encode it, and the report page decodes the route parameter before
+requesting the report.
+
+`POST /api/reports` returns the stored row. The web app uses its `publicId` for
+the report URL and remembers its `id` (UUID) in `localStorage`, because
+`GET /api/reports/:publicId` omits the UUID and `POST /api/leads` needs it.
 
 ### API
 
 `apps/api` uses Express 5 and TypeScript. `src/index.ts` loads `dotenv/config`,
 imports the Express app, and starts the server using `PORT` or the default
-`3000`.
+`3000`. `apps/api/.env.example` sets `PORT=8080` so it does not collide with the
+web app.
 
 The Express app enables JSON and URL-encoded form parsing, mounts a health
 response at `/api/health`, mounts the report router at `/api/reports` and the
@@ -59,8 +85,8 @@ join the leads table. This endpoint is unauthenticated, so anyone with the
 public ID can read the projected report.
 
 The API imports the database through the report repository. The database
-client reads `DATABASE_URL` and throws if it is missing when imported, so this
-configuration is required by the API process.
+client throws if `DATABASE_URL` is missing when imported, so the API process
+needs it; see the database package below for where it is read from.
 
 ### Cost optimization engine
 
@@ -116,17 +142,21 @@ provider or commercial guarantees.
 ### Database package
 
 `packages/db` is the `@repo/db` workspace package. It creates a Drizzle ORM
-client using `@neondatabase/serverless` with Drizzle's Neon HTTP driver. The
-client reads `DATABASE_URL` and throws if it is missing when the client module
-is imported.
+client using `@neondatabase/serverless` with Drizzle's Neon HTTP driver. When
+the client module is imported it loads `packages/db/.env` with `dotenv`, using a
+path relative to the module (not the process's working directory), then reads
+`DATABASE_URL` and throws if it is missing. A variable that is already set in
+the environment is not overridden. The package is consumed through its built
+output (`dist`), so changes to `src` need `pnpm --filter @repo/db build`.
 
 Drizzle Kit reads `DATABASE_URL` through `dotenv/config`, scans
 `src/schemas/*.schema.ts`, and is configured to write migrations under
 `packages/db/drizzle`.
 
 The report repository inserts a workload and optimizer result into `reports`
-when the optimizer returns a result. The migration journal has no entries and
-no SQL migration files are currently present.
+when the optimizer returns a result. A generated migration
+(`drizzle/0000_*.sql`) is present; the `reports` and `leads` tables exist in the
+connected database.
 
 ## Database design
 
@@ -171,19 +201,22 @@ name column, so the form does not accept a name field.
 ## Environment configuration
 
 - `packages/db/.env.example` contains an empty `DATABASE_URL` placeholder.
-  Drizzle Kit loads the package-local `.env` when its commands run.
+  Drizzle Kit and the database client both load the package-local `.env`.
 - `apps/api/.env.example` documents `FRONTEND_URL`, `RESEND_API_KEY`, and
   `RESEND_FROM_EMAIL`. The API also reads `PORT`, defaulting to `3000`,
   `GROQ_API_KEY`, and `GROQ_MODEL` (default `openai/gpt-oss-20b`). Resend
   credentials remain server-side. Email sending fails if required mail
   configuration is missing; lead data is stored before the email request.
-  `DATABASE_URL` must also be set in the API process; it is not currently
-  included in `apps/api/.env.example`.
-- The database client reads `DATABASE_URL` from the process environment.
-  The report repository imports the client through the API module graph.
+  `FRONTEND_URL` should be `<web origin>/reports`, because the emailed link is
+  `FRONTEND_URL/<publicId>`.
+- The database client reads `DATABASE_URL` from `packages/db/.env` or the
+  process environment. The report repository imports the client through the API
+  module graph.
+- `apps/web/.env.example` documents `API_URL`, the address Next proxies `/api/*`
+  to. `turbo.json` lists it under `env` for the `build` and `dev` tasks.
 
-Both `apps/web` and the API default to port `3000`; running both dev tasks
-concurrently currently requires resolving that collision.
+The API's code default port (`3000`) is the web app's port, so keep the API on
+`8080` via `PORT`.
 
 ## Current data flow
 
@@ -209,10 +242,17 @@ concurrently currently requires resolving that collision.
 8. Errors reaching `globalErrorHandler` are logged and returned as HTTP error
    responses.
 
+Web app flow: the form loads providers and models from `/api/reports/models`.
+Submitting the form calls `POST /api/reports`; the English box first calls
+`POST /api/reports/intake/extract` and then `POST /api/reports` with the
+extracted workload. The app navigates to `/reports/<publicId>`, which calls
+`GET /api/reports/:publicId`. The lead form calls `POST /api/leads`. API error
+messages are shown to the user as returned.
+
 ```mermaid
 flowchart LR
   browser["Browser"]
-  web["apps/web<br/>Next.js starter"]
+  web["apps/web<br/>Next.js app"]
   api["apps/api<br/>Express server"]
   middleware["JSON and URL-encoded parsers"]
   health["/api/health<br/>static health response"]
@@ -243,7 +283,7 @@ flowchart LR
   leads["leads"]
 
   browser --> web
-  browser --> api
+  web -->|"/api rewrite"| api
   api --> middleware
   middleware --> health
   middleware --> extract
@@ -278,16 +318,17 @@ flowchart LR
   neon --> reports
   neon --> leads
   leads -->|"report_id references reports.id"| reports
-  web -. "API integration not implemented" .-> api
 ```
 
 ## Planned work
 
 The public report API is implemented at `GET /api/reports/:publicId`; the
-requested `/api/public/reports/:publicId` path remains a gap. The public report
-frontend and TokenTrim UI are not implemented. Report-link delivery requires
-valid Resend credentials and a configured sender. Automated tests do not cover
-database-backed report/lead flows or Resend delivery. The current configuration
-also needs pricing/catalog ID reconciliation and a separate quality policy for
-easy-request routing before those optimizations can be active. No SQL migration
-files are present.
+requested `/api/public/reports/:publicId` path remains a gap. Report-link
+delivery requires valid Resend credentials, a configured sender, and a
+`FRONTEND_URL` that ends in `/reports`. Automated tests do not cover
+database-backed report/lead flows, Resend delivery, or the web app. The current
+configuration also needs pricing/catalog ID reconciliation (for example,
+selecting a catalog model without a pricing entry returns a 400) and a separate
+quality policy for easy-request routing before those optimizations can be
+active. The public report does not expose the report UUID, so lead capture works
+only from the browser that created the report.

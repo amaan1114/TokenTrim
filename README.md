@@ -248,20 +248,22 @@ above once it exists. `vercel.json` has not been exercised with `vercel dev`.
 
 ## Continuous integration
 
-**There is currently no CI workflow.** The repository has no `.github/`
-directory, so `.github/workflows/ci.yml` (a required deliverable in the
-assignment) is missing. The commands that exist and that a workflow could run
-are:
+`.github/workflows/ci.yml` runs on every push to `main` and on every pull
+request (one job, Ubuntu, Node 24, pnpm version taken from `packageManager`):
 
-| Step | Command | Exists |
-| --- | --- | --- |
-| Install | `pnpm install --frozen-lockfile` | yes |
-| Lint | `pnpm --filter web lint` (no lint script in `api` or `@repo/db`) | web only |
-| Type-check | `pnpm check-types` | yes (`api`, `web`, `@repo/db`, `@repo/ui`) |
-| Tests | `pnpm --filter api test` | yes (API only) |
-| Build | `pnpm build` | yes |
+| Step | Command |
+| --- | --- |
+| Install | `pnpm install --frozen-lockfile` |
+| Build the database package (the API imports its `dist`) | `pnpm --filter @repo/db build` |
+| Lint | `pnpm lint` (runs the packages that define a `lint` script: `web` and `@repo/ui`) |
+| Type-check | `pnpm check-types` |
+| Test | `pnpm --filter api test` (all 22 API tests) |
+| Build | `pnpm build` |
 
-See [TESTS.md](./TESTS.md) for what was actually executed.
+Every command exists in the package scripts. The same sequence passed locally
+on 2026-12-21; the workflow itself has not yet run on GitHub, so check the
+Actions tab after the first push. See [TESTS.md](./TESTS.md) for what the tests
+cover.
 
 ## Decisions
 
@@ -306,8 +308,8 @@ See [TESTS.md](./TESTS.md) for what was actually executed.
   recommended.
 - No dynamic Open Graph image or Twitter card tags, and no special handling for
   high-savings (>$1,000/month) or low-savings (<$50/month) reports.
-- There are no database-backed, HTTP-level, email-delivery or frontend
-  automated tests. See [TESTS.md](./TESTS.md).
+- There are no database-backed, HTTP-level, email-delivery, LLM-output or
+  frontend automated tests. See [TESTS.md](./TESTS.md).
 - `GET /api/public/reports/:publicId` (mentioned in early notes) is not
   registered. The public endpoint is `GET /api/reports/:publicId`.
 - Prices, model IDs and tier placements are copied from configuration files and
@@ -332,6 +334,6 @@ See [TESTS.md](./TESTS.md) for what was actually executed.
 ## Assignment context
 
 The original brief is "Web Development Intern Assignment, Round 1: LLM Cost
-Optimizer" (Meterline is a fictional company created for the assignment). A copy
-of the PDF is in the untracked `doc/` folder. The 20% committed-capacity discount
+Optimizer" (Meterline is a fictional company created for the assignment). The PDF
+is not kept in the working tree. The 20% committed-capacity discount
 is an assumption stated by the brief, not a real commercial quote.

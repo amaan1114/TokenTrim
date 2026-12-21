@@ -483,4 +483,4 @@ throughput is not the problem; abuse control, cost and data growth are.
 | Over $1,000/month Meterline CTA; under $50/month honest message and price-alert signup | Not implemented. |
 | Dynamic Open Graph image and Twitter card tags | Not implemented. |
 | Lighthouse targets, accessibility | Not measured in this repository. |
-| `.github/workflows/ci.yml` | Missing. |
+| `.github/workflows/ci.yml` | Present (lint, type-check, tests, build); not yet run on GitHub. |

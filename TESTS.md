@@ -35,9 +35,9 @@ There is no test runner for `apps/web` or `packages/*`.
 | 11 | supports zero-token and zero-request workloads | Zero requests or zero tokens produce zero cost without errors |
 | 12 | rejects a selected catalog model when pricing is missing | `CostEngineValidationError` "No pricing configured" |
 | 13 | rejects invalid model IDs | `CostEngineValidationError` "Unsupported provider/model" |
-| 14 | skips model candidates without configured pricing | A candidate with no pricing is excluded and reported (**currently failing**, see below) |
+| 14 | skips model candidates without configured pricing | A candidate with no pricing (removed from an injected pricing table) is excluded and reported |
 | 15 | never reports savings above original monthly cost | With 100% cacheable prefix and a 100% committed-capacity discount, optimized cost is 0 and savings equal the original cost |
-| 16 | reports models missing pricing and pricing with no catalog model | `configurationWarnings` contains both kinds of mismatch (**currently failing**, see below) |
+| 16 | reports models missing pricing and pricing with no catalog model | `configurationWarnings` contains both kinds of mismatch (uses an injected pricing table with an orphan entry) |
 | 17 | reports the configured model alternatives and unavailable optimizations | Three alternatives; batch savings 0; skipped reasons for batch, caching and routing appear |
 | 18 | rejects negative request and token counts | `CostEngineValidationError` "non-negative integer" |
 
@@ -68,34 +68,24 @@ engine on 2026-12-21.
 
 ## 2. Tests that were actually executed
 
-Executed on **2026-12-21** in this repository (macOS, Node 24 toolchain):
+Executed on **2026-12-21** in this repository (macOS, Node 24 toolchain), using
+the same commands as the CI workflow:
 
 | Command | Result |
 | --- | --- |
-| `pnpm --filter api test` | **22 tests: 20 passed, 2 failed** (tests 14 and 16) |
-| `pnpm --filter api check-types` | Passed (no errors) |
-| `pnpm --filter @repo/db check-types` | Passed |
-| `pnpm --filter web lint` (`eslint --max-warnings 0`) | Passed (no output) |
-| `pnpm --filter web check-types` (`next typegen && tsc --noEmit`) | Passed |
-| `pnpm --filter @repo/db build`, `pnpm --filter api build` | Completed without errors |
-| `pnpm --filter web build` | Succeeded: `/`, `/analyze`, `/reports/[id]`, `/shared/[id]` generated |
+| `pnpm --filter api test` | **22 tests: 22 passed, 0 failed** |
+| `pnpm lint` | Passed (`web` and `@repo/ui`) |
+| `pnpm check-types` | Passed (`@repo/db`, `@repo/ui`, `api`, `web`) |
+| `pnpm build` | Passed (`@repo/db`, `api`, `web`) |
 
-### The two failing tests
+History: earlier today two tests (14 and 16) failed because they asserted the
+old Mistral ID mismatch that was fixed on 2026-12-20. They were rewritten to
+inject their own pricing tables instead of relying on the live configuration, and
+the suite now passes. Earlier versions of this file recorded 22 passing tests
+before that configuration change, then 20 passing and 2 failing.
 
-They fail because the configuration changed and the tests were not updated.
-
-- **Test 14** expects `mistral-small-2603` to have no pricing. A pricing entry
-  for it now exists (the Mistral IDs were reconciled on 2026-12-20).
-- **Test 16** expects `configurationWarnings` to include "has no matching
-  MODEL_CATALOG entry". Every pricing entry now matches a catalogue entry, so
-  that warning no longer occurs (the "in MODEL_CATALOG but has no MODEL_PRICING
-  entry" warning still occurs for the two Groq Llama models).
-
-Earlier versions of this file and of `BUILD_LOG.md` recorded 22 passing tests.
-That was true before the configuration change. The application behaviour is not
-broken by these failures; the assertions are stale. They need to be rewritten
-(for example by injecting fixture catalogues through `options.catalog` and
-`options.pricing`, as other tests already inject `modelTiers`).
+The GitHub Actions workflow (`.github/workflows/ci.yml`) has not run on GitHub
+yet, so there is no green-check evidence for it.
 
 ## 3. Coverage by area
 
@@ -116,7 +106,7 @@ broken by these failures; the assertions are stale. They need to be rewritten
 | Frontend tests (components, hooks, forms) | **None.** `apps/web` has no test runner. |
 | End-to-end tests | **None** (no Playwright or Cypress) |
 | Accessibility and Lighthouse | **Not measured** |
-| CI | **No workflow exists** (`.github/` is absent) |
+| CI | Workflow exists (`.github/workflows/ci.yml`: install, lint, type-check, test, build); **not yet run on GitHub** |
 
 ## 4. Manual testing
 
@@ -138,7 +128,7 @@ manual test. Add dated manual-test notes below when you perform them.
 
 ## 5. Pending tests (suggested next steps)
 
-1. Fix tests 14 and 16 so they use fixtures rather than the live configuration.
+1. Run the CI workflow on GitHub and confirm the checks are green.
 2. Add at least two tests for LLM output validation: valid JSON accepted; wrong
    enum, out-of-range share, non-integer count and missing field rejected.
    Mock the Groq client, or extract the parse-and-validate step into a function.
@@ -151,5 +141,3 @@ manual test. Add dated manual-test notes below when you perform them.
    PostgreSQL.
 6. Mock Resend and test success, error and missing-configuration paths.
 7. Add component tests and one Playwright flow: form, report, shared link.
-8. Add `.github/workflows/ci.yml` running install, `pnpm --filter web lint`,
-   `pnpm check-types`, `pnpm --filter api test` and `pnpm build`.

@@ -218,7 +218,11 @@ test("rejects invalid model IDs", () => {
 });
 
 test("skips model candidates without configured pricing", () => {
+  const pricingWithoutMistralSmall = MODEL_PRICING.filter(
+    (item) => item.modelId !== "mistral-small-2603",
+  );
   const result = optimizeWithoutOtherLevers(workload(), {
+    pricing: pricingWithoutMistralSmall,
     modelTiers: {
       chat: {
         must_stay_frontier: ["gpt-6.3-astra", "mistral-small-2603"],
@@ -258,7 +262,13 @@ test("never reports savings above original monthly cost", () => {
 });
 
 test("reports models missing pricing and pricing with no catalog model", () => {
-  const result = optimizeWithoutOtherLevers(workload());
+  const pricingWithOrphan = [
+    ...MODEL_PRICING.filter((item) => item.modelId !== "gpt-6-luna"),
+    { ...openAiPricing("gpt-6-luna"), modelId: "orphan-model-without-catalog-entry" },
+  ];
+  const result = optimizeWithoutOtherLevers(workload(), {
+    pricing: pricingWithOrphan,
+  });
 
   assert.ok(
     result.configurationWarnings.some((warning) =>

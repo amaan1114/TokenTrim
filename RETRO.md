@@ -103,7 +103,7 @@ The author must provide these. They are not estimated here.
 
 - **A pure, testable engine.** The cost engine takes data in and returns data out,
   with no Express, database or network. Its tests inject small fixtures for
-  tiers and pricing, and 20 of 22 tests pass today.
+  tiers and pricing, and all 22 tests pass today.
 - **Honest handling of unknowns.** Missing batch prices, missing cache-write
   prices and models without pricing are skipped and reported instead of guessed.
   `configurationWarnings` caught the catalogue/pricing mismatches.
@@ -153,7 +153,7 @@ The author must provide these. They are not estimated here.
 
 | Mistake | Resolution |
 | --- | --- |
-| Catalogue and pricing used different IDs for two Mistral models | The pricing IDs were renamed in the Day 5 commit. Two tests still assert the old mismatch and now fail. **Not yet resolved.** |
+| Catalogue and pricing used different IDs for two Mistral models | The pricing IDs were renamed in the Day 5 commit. Two tests still asserted the old mismatch and failed; they were rewritten to use injected fixtures on Day 6. |
 | Docs described the public endpoint as `/api/public/reports/:publicId` | The route is `GET /api/reports/:publicId`; docs corrected. |
 | `FRONTEND_URL` had to end in `/reports`, so a mis-set variable broke email links | The link builder now uses only the origin and a fixed `/shared/` path. |
 | Public link and creator link were the same page | Separate `/shared/<publicId>` page added on Day 6. |
@@ -199,8 +199,8 @@ not from outside research.
 4. Make routing work with its own eligibility rule.
 5. Add the Open Graph image, the high- and low-savings messaging, and multiple
    workload lines in the UI.
-6. Fix the two stale tests, add LLM-output, HTTP, database and email tests, and
-   add the CI workflow.
+6. Add LLM-output, HTTP, database and email tests, and confirm the CI workflow
+   is green on GitHub.
 7. Interview three real users (see `CUSTOMER_CONVERSATIONS.md`).
 
 ### Future technical improvements

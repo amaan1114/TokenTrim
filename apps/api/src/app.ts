@@ -15,3 +15,6 @@ app.use("/api/health", (req, res) => {
 app.use("/api/reports", reportRouter);
 app.use("/api/leads", leadsRouter);
 app.use(globalErrorHandler);
+
+// Vercel runs the Express app from this default export. `index.ts` still listens on a port for local dev.
+export default app;

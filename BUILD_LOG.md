@@ -1,142 +1,77 @@
 # Build Log
 
-## Day 1 — 2026-12-16
+This log follows the assignment's required per-day format (`Hours worked`,
+`Shipped today`, `Learned`, `Stuck on`, `Tomorrow`) and adds the objectives,
+technical decisions and what was still incomplete at the end of each day. Dates
+and file lists were checked against `git log`. Hours for Days 1 to 5 are the
+figures recorded in the previous version of this log; Day 6's hours were not
+recorded and are left for the author to fill in. Nothing here is estimated.
 
-- **Actual hours worked:** 3
-- **Shipped work completed today:**
-  - Set up the Express/TypeScript API workspace, including JSON parsing, a
-    health response, and global error handling.
-  - Added the `@repo/db` workspace package with a Neon serverless client and
-    Drizzle ORM configuration.
-  - Defined the initial `reports` and `leads` schemas, including the
-    `leads.report_id` foreign key to `reports.id`.
-  - Added environment-variable scaffolding and workspace scripts.
-  - The schemas are not yet used by API routes, and no SQL migration files are
-    currently present.
-- **Actual blockers, if any:** None
-- **Tomorrow's plan:**
-  - Build workload APIs.
-  - Start the deterministic cost engine.
+Commits per calendar day (from `git log`): Dec 16 (2), Dec 17 (1), Dec 18 (1),
+Dec 19 (1), Dec 20 (2), Dec 21 (1). That is six distinct days.
+
+## Day 1 — 2026-12-16
+**Hours worked:** 3
+**Shipped today:** Express/TypeScript API workspace (`apps/api`) with JSON and URL-encoded parsing, a `/api/health` response, `globalErrorHandler`, `HttpError` and `httpResponse` helpers. A new `@repo/db` workspace package with a Neon serverless client and Drizzle ORM/Drizzle Kit configuration. The first `reports` and `leads` schemas, including the `leads.report_id` foreign key to `reports.id`. Environment-variable scaffolding (`.env.example` files) and workspace scripts. Commits: `Initial commit from create-turbo`, `Initial Commit`.
+**Learned:** The database client throws at import time if `DATABASE_URL` is missing, and `@repo/db` is consumed from its built output (`dist`), so it must be rebuilt after changing `src`. (Both are documented in the README.)
+**Stuck on:** Nothing recorded.
+**Tomorrow:** Workload and report APIs, validation, and natural-language extraction.
+
+- **Objectives:** a runnable backend skeleton and a database package the API can import.
+- **Technical decisions:** a separate Express API rather than Next.js route handlers, so the engine and persistence stay independent of the UI; Drizzle with Neon's HTTP driver; `jsonb` columns for the workload and result snapshots.
+- **Incomplete at end of day:** the schemas were not used by any route, and no SQL migration file existed yet (the first generated migration, `0000_flippant_moonstone.sql`, appears in the Dec 20 commit).
 
 ## Day 2 — 2026-12-17
+**Hours worked:** 3
+**Shipped today:** Workload extraction (`POST /api/intake/extract` at the time; now `POST /api/reports/intake/extract`) that sends text to Groq with structured output and validates the reply with the workload Zod schema. A report-creation controller with Zod validation for JSON and URL-encoded bodies (numeric strings are converted). Report service and repository wiring: a bcrypt-hashed random UUID becomes the `publicId`, the optimizer result is persisted with the workload. The initial model catalogue (`config/models.ts`). `GET /reports/:id` and `GET /models` were registered but their controllers were still pending. Commit: `feat: implement report extraction and creation`. API type checks and build passed; no tests existed yet.
+**Learned:** The extraction code requests Groq's strict `json_schema` response format. It builds that schema from `workloadSchema.toJSONSchema()` (all fields required, `additionalProperties: false`) and still re-validates the reply with Zod, because the schema alone does not enforce numeric ranges such as shares between 0 and 1. (The reason for each choice was not recorded at the time.)
+**Stuck on:** The cost optimization function was a stub that returned nothing, so `POST /api/reports` returned HTTP 501 before inserting a row. The full report flow could not be tested.
+**Tomorrow:** Implement report retrieval and the models endpoint, build the deterministic cost engine, integrate it into report creation, and test the create/retrieve flow.
 
-- **Actual hours worked:** 3
-- **Shipped work completed today:**
-  - Implemented `POST /api/intake/extract` to accept workload text, request
-    structured JSON from Groq, and validate the response with the workload
-    Zod schema.
-  - Implemented the report creation controller with Zod validation for JSON
-    and URL-encoded form bodies, including normalization of numeric form
-    values.
-  - Added report service/repository wiring: the service hashes a random UUID
-    for `publicId`, calls the cost optimization engine, and passes its result
-    and the workload to the Drizzle repository.
-  - Added the repository insert mapping for the `reports` table and the
-    optimizer result type.
-  - Registered `GET /api/reports/:id` and `GET /api/models`; their controller
-    implementations remain pending.
-  - API and database type checks and the API build completed successfully.
-    No automated tests are currently defined in the API package.
-- **Actual blockers, if any:** The cost optimization engine is still a stub
-  and returns no result. Report creation therefore returns HTTP 501 before
-  inserting a database record; the complete report flow has not been tested.
-- **Tomorrow's plan:**
-  - Implement `GET /reports/:id`.
-  - Implement `GET /models`.
-  - Build the deterministic cost optimization engine.
-  - Integrate cost calculations into report creation.
-  - Test the complete report creation and retrieval flow.
+- **Objectives:** accept a workload (form or text), validate it, and have a place to store reports.
+- **Technical decisions:** the LLM may only produce a structured workload; the same Zod schema guards form input and LLM output. The public ID is created only after optimization succeeds.
+- **Incomplete at end of day:** no cost engine, no retrieval endpoint, no end-to-end test.
 
 ## Day 3 — 2026-12-18
+**Hours worked:** 4
+**Shipped today:** The synchronous, modular cost engine in `apps/api/src/utils/cost-engine/` (current cost, model downgrade, caching, batch, routing, committed capacity), the pricing table (`config/pricing.ts`) and the model-tier table (`config/model-tiers.ts`), and integration into report creation with monthly and annual savings, savings percentage, per-workload recommendations with up to three alternatives, assumptions, skipped-optimization reasons and configuration warnings. 18 unit tests in `test/cost-engine.test.mjs`. Commit: `feat(cost-engine): implement LLM cost optimization engine`. API type check, build and tests passed at the time.
+**Learned:** Because routing may only pick from the same quality-eligible list that the downgrade step already took the cheapest model from, routing can never find a cheaper model, so it is always skipped. The engine reports the skip instead of loosening the quality rule.
+**Stuck on:** Routing cannot produce an active recommendation with the shared candidate list. Batch pricing was unverified, so every `batchMultiplier` is `null` and batch savings are skipped. A live database-backed report flow was not tested.
+**Tomorrow:** Resolve the routing candidate policy and the catalogue/pricing mismatches, then build report retrieval, lead/email flows and the frontend.
 
-- **Actual hours worked:** 4
-- **Shipped work completed today:**
-  - Implemented the synchronous, modular TypeScript cost engine. It calculates
-    monthly input/output token costs from the configured USD-per-million
-    prices, and chooses the cheapest priced replacement from the workload's
-    task and quality candidate list. Missing candidate prices are skipped and
-    reported; missing pricing for the selected model is a validation error.
-  - Added prompt-cache savings calculations when both cache-read and
-    cache-write rates exist. The estimate assumes one short-retention write per
-    workload per month and charges the remaining eligible prefix tokens as
-    reads.
-  - Added batch calculations for the configured eligible share, excluding
-    cached input from batch-eligible input spend. Current pricing configuration
-    has `batchMultiplier: null` for all models, so batch savings are reported
-    as skipped unless verified pricing is later added.
-  - Added a configurable 30% weighted-routing calculation. With the current
-    shared quality candidate set, downgrade selection leaves no cheaper
-    eligible routing model, so the engine reports routing as skipped rather
-    than relaxing the quality requirement.
-  - Applied the assumed 20% Meterline committed-capacity discount once to
-    post-optimization spend. This is an assignment assumption, not a verified
-    commercial quote; all remaining modeled spend is assumed eligible.
-  - Integrated the ordered optimization stages into report creation and added
-    monthly/annual savings, savings percentage, per-workload recommendations,
-    top alternatives, assumptions, skipped-optimization reasons, and
-    configuration warnings to the result.
-  - Added 18 cost-engine unit tests. API type checking, build, and the test
-    suite passed.
-- **Actual blockers, if any:** Routing cannot produce an active recommendation
-  under the current shared candidate-list rules. Batch pricing is unverified
-  and absent, and a live database-backed report flow was not tested.
-- **Tomorrow's plan:**
-  - Resolve the quality-eligible routing candidate policy and catalog/pricing
-    mismatches.
-  - Implement report retrieval, lead/email flows, and the TokenTrim frontend.
+- **Objectives:** a deterministic engine that does not double-count savings.
+- **Technical decisions:** levers are applied in a fixed order (downgrade, caching, batch, routing, committed capacity) and each stage is priced on what the previous stage left; unverified prices are skipped rather than guessed; the 20% Meterline discount is applied once to the remainder and labelled an assumption; caching assumes one short-lived write per workload per month; DeepSeek's peak/off-peak prices are recorded but unused because workloads have no timing field; money is rounded to six decimals and the breakdown is reconciled with the total.
+- **Incomplete at end of day:** routing and batch inactive; catalogue and pricing IDs did not match for some models.
 
 ## Day 4 — 2026-12-19
+**Hours worked:** 3
+**Shipped today:** Public report retrieval at `GET /api/reports/:publicId` (repository selects only calculation columns; the service builds an allowlisted response without internal IDs, stored workload input or lead data). `POST /api/leads` with Zod validation (`reportId` and `email` required; `company`, `role`, `spendBand` optional; unknown fields rejected). Resend email delivery of the report link after the lead is stored (credentials read from `RESEND_API_KEY`, `RESEND_FROM_EMAIL`; link built from `FRONTEND_URL`). Lead-schema and link-builder unit tests (22 tests in total at that point). Commit: `docs: document public reports and lead capture` (the commit message understates the code it contains).
+**Learned:** `GET /api/reports/:publicId` cannot return the report's UUID without exposing an internal identifier, yet `POST /api/leads` needs it. This shaped the Day 5 decision to remember the UUID in the creator's browser.
+**Stuck on:** Nothing recorded. Delivery through the real Resend service was not exercised in this log.
+**Tomorrow:** Start the frontend: workload input (manual and natural language), report generation experience, results dashboard, lead capture UI and API integration.
 
-- **Actual hours worked:** 3
-- **Shipped work completed today:**
-  - Added public report retrieval at `GET /api/reports/:publicId`. The
-    repository looks up the report by its unique public ID and selects only
-    calculation fields; the service builds an explicit response projection
-    without internal database IDs, stored workload input, or lead/contact
-    data.
-  - Implemented `POST /api/leads` with Zod validation. `reportId` and `email`
-    are required; `company`, `role`, and `spendBand` are optional. The
-    repository associates the lead with its report and persists it through
-    Drizzle.
-  - Added Resend report-link email delivery after successful lead persistence.
-    The service resolves the report's public ID and sends a link built from
-    `FRONTEND_URL`. Credentials and sender configuration are read from
-    `RESEND_API_KEY` and `RESEND_FROM_EMAIL`, not embedded in source.
-  - Added lead-schema and share-URL unit coverage. The API test command
-    completed with 22 passing tests; API typecheck and build also passed.
-- **Actual blockers, if any:** None
-- **Tomorrow's plan:**
-  - Day 5 — December 20, 2026: begin frontend development separately with
-    Claude.
-  - Build a responsive workload input interface for manual and
-    natural-language workload entry.
-  - Develop the report generation experience and cost-comparison results
-    dashboard with savings breakdowns and visualizations.
-  - Add lead capture and public report-sharing UI, integrate the API, and test
-    the end-to-end experience.
-
+- **Objectives:** finish the backend: public reports, lead storage, email.
+- **Technical decisions:** store the lead before sending the email, so a mail failure never loses the lead; keep the public projection an allowlist.
+- **Incomplete at end of day:** no database-backed or HTTP-level tests; the email path was untested against Resend.
 
 ## Day 5 — 2026-12-20
+**Hours worked:** 3
+**Shipped today:** The Next.js frontend (landing page, `/analyze` with a structured form and a plain-English box, an analysis progress screen, the report page with summary, savings waterfall and per-lever bars, model recommendations with alternatives, notes and assumptions, a lead form), the axios API layer with a same-origin `/api` proxy (`next.config.js` rewrite), and the first generated Drizzle migration. `config/pricing.ts` was also edited in this commit: two Mistral model IDs were renamed (`mistral-small-4` to `mistral-small-2603`, `ministral-3-8b` to `ministral-8b-2512`) so that they match the catalogue. Commits: `Feat:Frontend done and frontend backend connection done`, `doc:md Files update`. The previous log records an end-to-end manual test from workload input to report.
+**Learned:** Because the API has no CORS middleware, same-origin proxying is simpler than adding CORS. The `publicId` is a bcrypt hash containing `$` and `/`, so every URL and API path must percent-encode it.
+**Stuck on:** Some model-recommendation cost displays looked inconsistent (alternatives are priced at standard rates, while the recommended cost includes the committed-capacity discount), and recommendation explanations and quality notes needed work. More scenario testing was needed.
+**Tomorrow:** Validate results across several workloads, review calculations and recommendation consistency, test edge cases and error handling, and prepare final testing.
 
-- **Actual hours worked:** 3
+- **Objectives:** a complete visitor journey from landing page to report.
+- **Technical decisions:** the UUID needed for lead capture is kept in `localStorage` when a report is created, so the form only appears in the creator's browser; client validation mirrors the API's Zod schemas.
+- **Incomplete at end of day:** no frontend tests; no review step for extracted values; form state not persisted.
 
-- **Shipped work completed today:**
-- Completed the TokenTrim frontend implementation.
-- Built the landing page and workload analysis interface.
-- Implemented both structured form and natural-language workload input.
-- Developed the analysis loading experience.
-- Built the optimization report interface with model recommendations, cost comparisons, savings estimates and visualizations.
-- Connected the frontend with the existing backend APIs.
-- Integrated the complete workload submission and report generation flow.
-- Successfully tested the application end to end, from workload input to optimization report.
+## Day 6 — 2026-12-21
+**Hours worked:** 3
+**Shipped today:** Commit `fix:Bug Fixes and UI/UX update` and follow-up work in the working tree. Changes verifiable in the repository: a read-only public report page `/shared/[id]` and an emailed link that points to it (so the emailed link and the creator's link differ; the lead form never appears on the shared page); a restyled HTML email; an "About this report" section backed by the structured workload now returned by `GET /api/reports/:publicId`; short descriptions under each savings lever; removal of the copy-link and export buttons; the skipped-optimization notes no longer carry a "Workload 1:" prefix; backend calls rewritten with `async`/`await` and `try`/`catch`; the cost-engine assumptions now list the supported models; a root `vercel.json` (Vercel Services with `api` and `web`) and an Express default export in `app.ts`; and the documentation set (this file and the other root Markdown files).
+**Learned:** Re-running the existing tests during documentation showed that two cost-engine tests fail because they still assert the old Mistral ID mismatches that Day 5 fixed. The configuration changed and the tests were not updated.
+**Stuck on:** There is no CI workflow, no recorded deployment and no screenshots or demo video in the repository. A successful Vercel deployment and `vercel dev` run were not performed or recorded. The three customer interviews, benchmark and pricing citations, and abuse protection are not done.
+**Tomorrow:** Not applicable (final day). Outstanding work is listed in `RETRO.md` and `TESTS.md`.
 
-- **Actual blockers, if any:**
-- Identified some inconsistencies in model recommendation cost displays that need further validation.
-- Recommendation explanations and quality considerations can be improved.
-- Further testing is required across different workload scenarios.
-
-- **Tomorrow's plan:**
-- Validate optimization results across multiple workload scenarios.
-- Review cost calculations and recommendation consistency.
-- Test edge cases and error handling.
-- Refine the optimization report and prepare for final testing.
+- **Objectives:** final fixes, make the shared link safe to hand out, prepare deployment, and write documentation.
+- **Technical decisions:** a separate `/shared/[id]` route reuses `ReportView` with a `shared` flag rather than a second API endpoint; the emailed URL is built from the origin of `FRONTEND_URL` so either `https://host` or `https://host/reports` works.
+- **Incomplete at end of day:** see "Stuck on" above. `vercel.json` and the documentation were uncommitted at the time of writing.

@@ -58,16 +58,26 @@ occur.
 
 ## Configuration gaps found
 
-- `MODEL_CATALOG` lists `mistral-small-2603`, while `MODEL_PRICING` lists
-  `mistral-small-4`.
-- `MODEL_CATALOG` lists `ministral-8b-2512`, while `MODEL_PRICING` lists
-  `ministral-3-8b`.
-- `MODEL_CATALOG` lists Groq's `llama-3.3-70b-versatile` and
-  `llama-3.1-8b-instant` without matching pricing entries.
-- The two Mistral pricing IDs above have no matching catalog entries.
-- Google model entries provide cached-input prices but no cache-write prices,
-  so caching is skipped for them.
+Checked against `src/config/*.ts` on 2026-12-21:
+
+- `groq/llama-3.3-70b-versatile` and `groq/llama-3.1-8b-instant` are in
+  `MODEL_CATALOG` but have no `MODEL_PRICING` entry, so they are never selected
+  and the engine reports them in `configurationWarnings`.
+- Every `batchMultiplier` is `null`, so batch savings are always skipped.
+- Only the OpenAI and Anthropic entries have cache-write prices. Models without
+  both cache-read and cache-write prices (Google, Mistral, DeepSeek, Groq) skip
+  caching.
+- `MODEL_TIERS` has no source citations in code. See `MODEL_TIERS.md`.
+
+Earlier versions of this file listed mismatched Mistral IDs
+(`mistral-small-4`, `ministral-3-8b`); the catalogue and pricing tables now use
+the same IDs (`mistral-small-2603`, `ministral-8b-2512`). Two tests in
+`test/cost-engine.test.mjs` still assert the old mismatches and fail; see
+`TESTS.md`.
 
 The engine surfaces these inconsistencies in `configurationWarnings` and
 `skippedOptimizations`; it does not substitute IDs, prices, or provider
 capabilities.
+
+See the root `ARCHITECTURE.md` (section 5) for the formulas, stage ordering,
+the double-counting rules and worked examples.

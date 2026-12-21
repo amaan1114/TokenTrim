@@ -69,7 +69,7 @@ engine on 2026-12-21.
 ## 2. Tests that were actually executed
 
 Executed on **2026-12-21** in this repository (macOS, Node 24 toolchain), using
-the same commands as the CI workflow:
+the commands a CI pipeline would run (there is no CI workflow at the moment):
 
 | Command | Result |
 | --- | --- |
@@ -84,8 +84,8 @@ inject their own pricing tables instead of relying on the live configuration, an
 the suite now passes. Earlier versions of this file recorded 22 passing tests
 before that configuration change, then 20 passing and 2 failing.
 
-The GitHub Actions workflow (`.github/workflows/ci.yml`) has not run on GitHub
-yet, so there is no green-check evidence for it.
+The GitHub Actions workflow was removed (the GitHub account is locked by a
+billing issue), so there is no CI evidence; the results above are from local runs.
 
 ## 3. Coverage by area
 
@@ -106,7 +106,7 @@ yet, so there is no green-check evidence for it.
 | Frontend tests (components, hooks, forms) | **None.** `apps/web` has no test runner. |
 | End-to-end tests | **None** (no Playwright or Cypress) |
 | Accessibility and Lighthouse | **Not measured** |
-| CI | Workflow exists (`.github/workflows/ci.yml`: install, lint, type-check, test, build); **not yet run on GitHub** |
+| CI | **None** (workflow removed because of a GitHub billing lock; checks are run locally) |
 
 ## 4. Manual testing
 
@@ -128,7 +128,7 @@ manual test. Add dated manual-test notes below when you perform them.
 
 ## 5. Pending tests (suggested next steps)
 
-1. Run the CI workflow on GitHub and confirm the checks are green.
+1. Restore a CI workflow once the GitHub billing lock is cleared and confirm the checks are green.
 2. Add at least two tests for LLM output validation: valid JSON accepted; wrong
    enum, out-of-range share, non-integer count and missing field rejected.
    Mock the Groq client, or extract the parse-and-validate step into a function.

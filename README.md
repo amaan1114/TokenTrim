@@ -75,7 +75,7 @@ recommendations are plain TypeScript.
 | Database | Neon serverless PostgreSQL, Drizzle ORM and Drizzle Kit (`packages/db`) |
 | Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, axios, React Hook Form + Zod, Recharts, Motion |
 | Tests | Node's built-in `node:test` runner loaded through `tsx` (API only) |
-| Deployment config | Root `vercel.json` (Vercel Services: `api` and `web`) |
+| Deployment | Web on Vercel (root `apps/web`), API on Render; `API_URL` proxy in `next.config.js` |
 
 `packages/ui`, `packages/eslint-config` and `packages/typescript-config` come
 from the Turborepo starter. `@repo/ui` is not imported by the web app.
@@ -91,9 +91,8 @@ Browser ──► Next.js (apps/web) ──/api/*──► Express (apps/api) �
                                                                 pricing, model tiers)
 ```
 
-The browser only calls same-origin `/api/*`. Locally, Next.js rewrites those
-requests to `API_URL`; on Vercel, a top-level rewrite in `vercel.json` routes
-`/api/*` to the `api` service. Details, data flow and diagrams are in
+The browser only calls same-origin `/api/*`. Next.js rewrites those
+requests to `API_URL` (local API in development, the Render API in production). Details, data flow and diagrams are in
 [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## Application workflow
@@ -131,7 +130,6 @@ apps/
 packages/
   db/                     @repo/db: Drizzle schemas, Neon client, migrations (drizzle/)
   ui/, eslint-config/, typescript-config/   Turborepo starter packages
-vercel.json               Vercel Services configuration
 ```
 
 ## Local installation
@@ -233,37 +231,32 @@ returned (see [ARCHITECTURE.md](./ARCHITECTURE.md#7-security-and-privacy)).
 
 ## Deployment
 
-`vercel.json` at the repo root defines two Vercel services, `api`
-(`apps/api`, Express) and `web` (`apps/web`, Next.js), with rewrites sending
-`/api/(.*)` to `api` and everything else to `web`. Vercel forwards the original
-path, so the Express routes (already mounted under `/api`) need no prefix
-change. The `api` service builds `@repo/db` first (`pnpm --filter @repo/db build`).
+The frontend (`apps/web`, Next.js) is deployed on Vercel with **Root Directory**
+set to `apps/web`. The API (`apps/api`, Express) is hosted separately on Render.
+The browser only calls same-origin `/api/*`; Next.js rewrites those requests to
+the Render URL given by `API_URL` (see `apps/web/next.config.js`). Set `API_URL`
+in the Vercel project (no trailing slash and no `/api`) and redeploy after
+changing it. There is no root `vercel.json`.
 
 Set `DATABASE_URL`, `GROQ_API_KEY`, `RESEND_API_KEY`, `RESEND_FROM_EMAIL` and
 `FRONTEND_URL` (the deployed site address) in the Vercel project settings.
 
-Status: the configuration was written and type-checked, but **a successful
-deployment has not been recorded in this repository**. Fill in the deployed URL
-above once it exists. `vercel.json` has not been exercised with `vercel dev`.
+Status: **a successful deployment has not been recorded in this repository**.
+Fill in the deployed URL above once it exists.
 
 ## Continuous integration
 
-`.github/workflows/ci.yml` runs on every push to `main` and on every pull
-request (one job, Ubuntu, Node 24, pnpm version taken from `packageManager`):
+There is no CI workflow at the moment. The GitHub Actions workflow was removed
+because the GitHub account was locked by a billing issue, which stops jobs from
+starting. Run the same checks locally before pushing:
 
-| Step | Command |
-| --- | --- |
-| Install | `pnpm install --frozen-lockfile` |
-| Build the database package (the API imports its `dist`) | `pnpm --filter @repo/db build` |
-| Lint | `pnpm lint` (runs the packages that define a `lint` script: `web` and `@repo/ui`) |
-| Type-check | `pnpm check-types` |
-| Test | `pnpm --filter api test` (all 22 API tests) |
-| Build | `pnpm build` |
-
-Every command exists in the package scripts. The same sequence passed locally
-on 2026-12-21; the workflow itself has not yet run on GitHub, so check the
-Actions tab after the first push. See [TESTS.md](./TESTS.md) for what the tests
-cover.
+```bash
+pnpm --filter @repo/db build
+pnpm lint
+pnpm check-types
+pnpm --filter api test
+pnpm build
+```
 
 ## Decisions
 

@@ -10,7 +10,7 @@ explicitly (see [Known gaps](#known-gaps-against-the-brief)).
 flowchart LR
   user["Visitor's browser"]
 
-  subgraph vercel["Single domain (Vercel Services config in vercel.json)"]
+  subgraph vercel["Single domain (Next.js rewrite of /api/* to API_URL)"]
     web["web service<br/>apps/web (Next.js 16)"]
     api["api service<br/>apps/api (Express 5)"]
   end
@@ -483,4 +483,4 @@ throughput is not the problem; abuse control, cost and data growth are.
 | Over $1,000/month Meterline CTA; under $50/month honest message and price-alert signup | Not implemented. |
 | Dynamic Open Graph image and Twitter card tags | Not implemented. |
 | Lighthouse targets, accessibility | Not measured in this repository. |
-| `.github/workflows/ci.yml` | Present (lint, type-check, tests, build); not yet run on GitHub. |
+| `.github/workflows/ci.yml` | Removed (GitHub billing lock); checks are run locally. |

@@ -199,8 +199,8 @@ not from outside research.
 4. Make routing work with its own eligibility rule.
 5. Add the Open Graph image, the high- and low-savings messaging, and multiple
    workload lines in the UI.
-6. Add LLM-output, HTTP, database and email tests, and confirm the CI workflow
-   is green on GitHub.
+6. Add LLM-output, HTTP, database and email tests, and restore a CI workflow
+   (removed because of a GitHub billing lock) once the account is unlocked.
 7. Interview three real users (see `CUSTOMER_CONVERSATIONS.md`).
 
 ### Future technical improvements

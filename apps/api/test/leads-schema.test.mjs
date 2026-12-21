@@ -52,9 +52,13 @@ test("rejects fields that the leads table cannot store", () => {
   assert.equal(result.success, false);
 });
 
-test("builds the shareable report URL from the frontend base and public ID", () => {
+test("builds the shareable report URL from the frontend origin and public ID", () => {
   assert.equal(
     createPublicReportUrl("https://app.example.com/reports/", "report/id"),
-    "https://app.example.com/reports/report%2Fid",
+    "https://app.example.com/shared/report%2Fid",
+  );
+  assert.equal(
+    createPublicReportUrl("https://app.example.com", "abc"),
+    "https://app.example.com/shared/abc",
   );
 });

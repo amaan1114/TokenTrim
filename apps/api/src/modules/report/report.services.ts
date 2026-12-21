@@ -195,6 +195,22 @@ function getPublicResult(results: unknown) {
   };
 }
 
+/**
+ * Only the structured workload fields are public. Parsing with workloadSchema drops
+ * anything else, and free text (such as a company name in a plain-English description)
+ * is never stored with the report, so it cannot appear here.
+ */
+function getPublicWorkloads(workloads: unknown) {
+  if (!Array.isArray(workloads)) {
+    return [];
+  }
+
+  return workloads.flatMap((workload) => {
+    const parsed = workloadSchema.safeParse(workload);
+    return parsed.success ? [parsed.data] : [];
+  });
+}
+
 export async function getPublicReportService(publicId: string) {
   const report = await getPublicReportRepo(publicId);
 
@@ -205,6 +221,7 @@ export async function getPublicReportService(publicId: string) {
   const publicResult = getPublicResult(report.results);
 
   return {
+    workloads: getPublicWorkloads(report.workloads),
     summary: {
       currentMonthlyCost: getDatabaseNumber(report.currentMonthlyCost),
       optimizedMonthlyCost: getDatabaseNumber(report.optimizedMonthlyCost),

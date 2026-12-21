@@ -415,7 +415,15 @@ export function optimizeWorkloads(
       "Batch discounts apply only to the configured eligible share of uncached input and output costs. Missing or null batch multipliers are treated as unsupported.",
       `Intelligent routing attempts to send ${roundPercentage(routingShare * 100)}% of requests to an eligible lower-cost model. Routed traffic is priced at standard rates and does not receive additional caching or batch discounts.`,
       `Meterline committed capacity is modeled as a ${roundPercentage(committedCapacityDiscount * 100)}% discount on all spend remaining after other optimizations; this is an assignment assumption, not a verified commercial quote.`,
-      "Model quality eligibility is taken only from MODEL_TIERS; tier membership reflects configured benchmark assumptions and does not guarantee equivalent quality.",
+      `Model recommendations are limited to the supported models: ${[
+        ...new Set(
+          Object.values(modelTiers).flatMap((tiers) => [
+            ...tiers.must_stay_frontier,
+            ...tiers.good_enough,
+            ...tiers.cheapest_that_works,
+          ]),
+        ),
+      ].join(", ")}. Tier membership reflects configured benchmark assumptions and does not guarantee equivalent quality.`,
       "Monetary outputs are rounded to six decimal places after calculations.",
     ],
     skippedOptimizations: results.flatMap((result) => result.skipped),

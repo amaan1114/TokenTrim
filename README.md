@@ -51,8 +51,10 @@ the process environment takes precedence. The API initializes `@repo/db` for
 report persistence and fails to start without a database URL.
 
 `FRONTEND_URL` is used to build the emailed report link as
-`FRONTEND_URL/<publicId>`. The web app serves reports at `/reports/<publicId>`,
-so set it to `http://localhost:3000/reports`.
+`<origin of FRONTEND_URL>/shared/<publicId>`. The web app serves the creator's
+report at `/reports/<publicId>` and a read-only public view (no email form) at
+`/shared/<publicId>`. Set `FRONTEND_URL` to the web app's address, for example
+`http://localhost:3000`.
 
 The API reads `PORT` and defaults to `3000` in code, which is the web app's
 port. `apps/api/.env.example` sets `PORT=8080`; keep the API on `8080`.

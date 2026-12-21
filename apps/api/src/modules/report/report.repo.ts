@@ -42,6 +42,7 @@ export async function getPublicReportRepo(publicId: string) {
   return db.query.reports.findFirst({
     where: (report, { eq }) => eq(report.publicId, publicId),
     columns: {
+      workloads: true,
       results: true,
       currentMonthlyCost: true,
       optimizedMonthlyCost: true,

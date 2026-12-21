@@ -89,6 +89,8 @@ export interface Recommendation {
 
 /** GET /api/reports/:publicId */
 export interface PublicReport {
+  /** The structured workload(s) the report was built from. No free text or company names. */
+  workloads: Workload[];
   summary: ReportSummary;
   breakdown: SavingsBreakdown | null;
   recommendations: Recommendation[];

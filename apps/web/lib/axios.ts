@@ -3,12 +3,13 @@ import axios from "axios";
 // Same-origin /api/* is proxied to the Express server (see next.config.js).
 const api = axios.create({ baseURL: "/api" });
 
-// Unwrap the API's { success, message, data } envelope. Errors carry the server's message.
+// Unwrap the API's { success, message, data } envelope.
+// Failed calls throw an Error carrying the server's message and HTTP status.
 api.interceptors.response.use(
   (response) => response.data.data,
-  (error) => {
+  async (error) => {
     const message = error.response?.data?.message || "Could not reach the server. Please try again.";
-    return Promise.reject(Object.assign(new Error(message), { status: error.response?.status }));
+    throw Object.assign(new Error(message), { status: error.response?.status });
   },
 );
 

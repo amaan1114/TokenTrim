@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { errorMessage } from "@/utils/errors";
 import { getReport } from "@/lib/api/reports";
 import type { PublicReport } from "@/types/api";
@@ -12,6 +12,7 @@ import { LeadCapture } from "./lead-capture";
 import { ModelRecommendations } from "./model-recommendations";
 import { Assumptions, ModelCoverage, SkippedOptimizations } from "./notes";
 import { ReportActions, ReportFooterActions } from "./report-actions";
+import { ReportOverview } from "./report-overview";
 import { ReportSection } from "./report-section";
 import { ReportError, ReportNotFound, ReportSkeleton } from "./report-states";
 import { SavingsBreakdown } from "./savings-breakdown";
@@ -22,33 +23,43 @@ type State =
   | { status: "missing" }
   | { status: "ready"; report: PublicReport };
 
-export function ReportView({ publicId }: { publicId: string }) {
+/** `shared` is the public, read-only view: it never shows the "email me this report" form. */
+export function ReportView({ publicId, shared = false }: { publicId: string; shared?: boolean }) {
   const [state, setState] = useState<State>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
   const [reportId, setReportId] = useState<string | null>(null);
   const { modelName, providerName } = useModelCatalog();
 
+  // Fetch the report whenever the id changes or the user hits "retry".
   useEffect(() => {
     let cancelled = false;
-    getReport(publicId)
-      .then((report: PublicReport) => !cancelled && setState({ status: "ready", report }))
-      .catch((e: Error & { status?: number }) => {
+
+    async function loadReport() {
+      try {
+        const report = await getReport(publicId);
+        if (!cancelled) setState({ status: "ready", report });
+      } catch (error) {
         if (cancelled) return;
-        setState(e.status === 404 ? { status: "missing" } : { status: "error", message: errorMessage(e) });
-      });
+        const notFound = (error as { status?: number }).status === 404;
+        setState(notFound ? { status: "missing" } : { status: "error", message: errorMessage(error) });
+      }
+    }
+
+    loadReport();
     return () => {
       cancelled = true;
     };
   }, [publicId, attempt]);
 
+  // The report's uuid is kept in the browser that created it; it is needed for lead capture.
   useEffect(() => {
-    setReportId(recallReportId(publicId));
-  }, [publicId]);
+    setReportId(shared ? null : recallReportId(publicId));
+  }, [publicId, shared]);
 
-  const retry = useCallback(() => {
+  function retry() {
     setState({ status: "loading" });
     setAttempt((n) => n + 1);
-  }, []);
+  }
 
   if (state.status === "loading") return <ReportSkeleton />;
   if (state.status === "missing") return <ReportNotFound />;
@@ -66,11 +77,22 @@ export function ReportView({ publicId }: { publicId: string }) {
           <Badge tone="neutral">Optimization report</Badge>
           <h1 className="mt-3 text-3xl font-semibold tracking-[-0.03em] text-ink sm:text-4xl">Your LLM cost report</h1>
         </div>
-        <ReportActions report={report} />
+        <ReportActions />
       </header>
 
       <div className="space-y-14">
-        <ReportSection id="summary" index={next()} title="Executive summary" className="border-t-0 pt-0">
+        {report.workloads.length > 0 ? (
+          <ReportSection id="about" index={next()} title="About this report" className="border-t-0 pt-0">
+            <ReportOverview workloads={report.workloads} names={names} />
+          </ReportSection>
+        ) : null}
+
+        <ReportSection
+          id="summary"
+          index={next()}
+          title="Executive summary"
+          className={report.workloads.length > 0 ? undefined : "border-t-0 pt-0"}
+        >
           <ExecutiveSummary summary={report.summary} />
         </ReportSection>
 

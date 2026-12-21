@@ -4,12 +4,32 @@ import type { PublicReport, SavingsBreakdown as Breakdown } from "@/types/api";
 import { usdOrDash } from "./format";
 import { formatUsdExact } from "@/utils/format";
 
-const LEVERS: { key: keyof Breakdown; label: string }[] = [
-  { key: "modelDowngradeSavings", label: "Model downgrade" },
-  { key: "cachingSavings", label: "Prompt caching" },
-  { key: "batchSavings", label: "Batch processing" },
-  { key: "routingSavings", label: "Model routing" },
-  { key: "committedCapacitySavings", label: "Committed capacity" },
+const LEVERS: { key: keyof Breakdown; label: string; description: string }[] = [
+  {
+    key: "modelDowngradeSavings",
+    label: "Model downgrade",
+    description: "Move workloads to a cheaper model from the same quality tier where it is good enough for the task.",
+  },
+  {
+    key: "cachingSavings",
+    label: "Prompt caching",
+    description: "Reuse repeated prompt prefixes (system prompts, shared context) at the discounted cache-read rate.",
+  },
+  {
+    key: "batchSavings",
+    label: "Batch processing",
+    description: "Run non-urgent requests through the provider's batch API for a discount in exchange for slower turnaround.",
+  },
+  {
+    key: "routingSavings",
+    label: "Model routing",
+    description: "Send simpler requests to a lower-cost model and keep the harder ones on your current model.",
+  },
+  {
+    key: "committedCapacitySavings",
+    label: "Committed capacity",
+    description: "Discount from committing to a fixed spend or capacity level, applied to what remains after the other levers.",
+  },
 ];
 
 export function SavingsBreakdown({ summary, breakdown }: { summary: PublicReport["summary"]; breakdown: Breakdown | null }) {
@@ -52,6 +72,7 @@ export function SavingsBreakdown({ summary, breakdown }: { summary: PublicReport
                     style={{ width: `${(l.amount / max) * 100}%`, animation: "sweep 600ms var(--ease-out-quart) both" }}
                   />
                 </div>
+                <p className="mt-1.5 text-xs leading-relaxed text-ink-3">{l.description}</p>
               </li>
             ))}
           </ul>

@@ -32,7 +32,8 @@ function describe(w: Workload): string[] {
   ];
 }
 
-async function run(source: AnalysisSource, onExtracted: (w: Workload) => void) {
+/** Turns the user's input into a saved report and returns its public id. */
+async function createReportFromSource(source: AnalysisSource, onExtracted: (w: Workload) => void) {
   let workload: Workload;
   if (source.kind === "text") {
     workload = await extractWorkload(source.text);
@@ -45,39 +46,45 @@ async function run(source: AnalysisSource, onExtracted: (w: Workload) => void) {
   return created.publicId;
 }
 
+const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
 export function AnalysisLoader({ source, onCancel }: { source: AnalysisSource; onCancel: () => void }) {
   const router = useRouter();
   const [stage, setStage] = useState(0);
   const [understood, setUnderstood] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
-  // Reuse one in-flight request per attempt so React Strict Mode cannot create a report twice.
-  const inflight = useRef<{ key: string; promise: Promise<string> } | null>(null);
+  // React Strict Mode runs effects twice in development. Sharing one request per attempt
+  // stops that from creating the same report twice.
+  const request = useRef<{ attempt: number; promise: Promise<string> } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    const key = `${attempt}`;
-    if (inflight.current?.key !== key) {
-      inflight.current = { key, promise: run(source, (w) => setUnderstood(describe(w))) };
-    }
-    const { promise } = inflight.current;
-
     const ticker = setInterval(() => setStage((s) => Math.min(s + 1, STAGES.length - 1)), TICK_MS);
 
-    promise
-      .then(async (publicId) => {
+    async function analyze() {
+      try {
+        if (request.current?.attempt !== attempt) {
+          request.current = {
+            attempt,
+            promise: createReportFromSource(source, (w) => setUnderstood(describe(w))),
+          };
+        }
+        const publicId = await request.current.promise;
         if (cancelled) return;
+
         clearInterval(ticker);
         setStage(STAGES.length);
-        await new Promise((r) => setTimeout(r, 350));
+        await wait(350);
         if (!cancelled) router.push(`/reports/${encodeURIComponent(publicId)}`);
-      })
-      .catch((e: unknown) => {
+      } catch (e) {
         if (cancelled) return;
         clearInterval(ticker);
         setError(errorMessage(e));
-      });
+      }
+    }
 
+    analyze();
     return () => {
       cancelled = true;
       clearInterval(ticker);

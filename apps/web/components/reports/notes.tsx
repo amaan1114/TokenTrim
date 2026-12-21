@@ -27,7 +27,10 @@ function NoteList({
 }
 
 export function SkippedOptimizations({ items }: { items: string[] }) {
-  return <NoteList title="Optimizations not applied" items={items} icon={MinusCircle} tone="text-ink-3" />;
+  const cleaned = [...new Set(items.map((item) => item.replace(/^Workload \d+:\s*/i, "")))].map(
+    (item) => item.charAt(0).toUpperCase() + item.slice(1),
+  );
+  return <NoteList title="Optimizations not applied" items={cleaned} icon={MinusCircle} tone="text-ink-3" />;
 }
 
 export function ModelCoverage() {
